@@ -42,7 +42,31 @@ to import `@clinebot/*` directly. Everything else talks to:
 - `cline-message-repository.ts` — disposable in-memory chat cache backed by SDK
   persistence; LRU-bounds hydrated tasks and trims idle entries
 - `cline-event-adapter.ts` + `cline-session-state.ts` — event → state mutations
+- `cline-compaction-settings.ts` — aggressiveness presets → SDK `CoreCompactionConfig`
+- `cline-compaction-resolver.ts` — runtime config + catalog context window → compaction config
 - `cline-task-session-service.ts` — task-oriented facade used by `runtime-api.ts`
+
+### Context compaction
+
+```text
+runtime-config (knob + overrides)
+   -> cline-compaction-resolver  (sdk-provider-boundary: knownModels[].contextWindow, memoized)
+   -> cline-compaction-settings  (preset -> compaction config)
+   -> cline-session-runtime      (config.compaction, kept in the last-start request)
+SDK events
+   -> cline-event-adapter        (usage -> summary.contextTokens)
+                                 (notice reason=auto_compaction -> status message + contextWindowTokens)
+   -> summary streams to the web UI context meter
+```
+
+Key invariants:
+
+- Compaction is **SDK-owned**. Kanban supplies config and renders the result; it never
+  estimates tokens or writes summaries itself.
+- `conservative` equals the SDK defaults (threshold 0.95, preserve 20000). Changing that
+  preset changes what "stock Cline behaviour" means.
+- `cline-context-overflow-compaction.ts` is only the reactive fallback for providers that
+  still reject a request, and it owns the user-facing overflow copy.
 
 ## Web UI (`web-ui/src/`)
 
@@ -81,7 +105,8 @@ Key invariants:
 
 ## Configuration & persistence
 
-- Kanban runtime config: selected agent, shortcuts, prompt templates, project list.
+- Kanban runtime config: selected agent, shortcuts, prompt templates, project list,
+  context compaction settings (auto-compact, aggressiveness, strategy, window override).
 - Workspace state/project config: per-project board/UI state.
 - Cline provider settings, keys, OAuth tokens: SDK-backed provider store.
 - Cline chat history: SDK persisted session artifacts (source of truth on reload).
