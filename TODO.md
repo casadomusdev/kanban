@@ -24,7 +24,7 @@
 
 ## Phase 5 — Tests & docs
 - [x] Add unit tests for chat message helpers and store retention rules
-- [ ] Run web typecheck + web tests + runtime typecheck (blocked locally: no `node_modules`)
+- [x] Run web typecheck + web tests + runtime typecheck
 - [x] Update `docs/architecture.md` and add `STRUCTURE.md`
 
 ## Future improvements
