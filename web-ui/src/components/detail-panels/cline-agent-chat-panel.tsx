@@ -215,6 +215,11 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			],
 		);
 
+		// Mirrors the composer's send/pause button: while the agent owns the turn the composer
+		// shows Pause instead of Send, so prompt actions stay greyed out until it is paused.
+		const isAgentTurnInProgress = summary?.state === "running";
+		const promptActionsDisabled = isAgentTurnInProgress || isSavingModel;
+
 		const panelError = composerError ?? error;
 		const attachmentWarningMessage =
 			draftImages.length > 0 && selectedModel?.supportsVision === false
@@ -449,6 +454,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 						isCommitLoading={isCommitLoading}
 						isOpenPrLoading={isOpenPrLoading}
 						onSendPrompt={sendActionPrompt}
+						promptActionsDisabled={promptActionsDisabled}
 						onMoveToTrash={onMoveToTrash}
 						isMoveToTrashLoading={isMoveToTrashLoading}
 						onCancelAutomaticAction={onCancelAutomaticAction}

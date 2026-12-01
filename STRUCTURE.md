@@ -227,6 +227,10 @@ Key invariants:
   or that action is in flight — never hidden because the worktree looks clean, since a
   commit/PR may have been produced from the CLI.
 - Commit/PR prompts are never column-gated: `useGitActions` sends them from any column.
+- Prompt buttons mirror the composer's send/pause button: while the agent owns the turn
+  (`summary.state === "running"`) they grey out, because the composer offers Pause instead
+  of Send. `Move Card To Done` and the automatic-action cancel stay usable — they stop work
+  rather than queue a turn. CLI terminals have no send/pause toggle, so their row stays live.
 - Knowledge prompts always run in `act` mode so memory/rules get written.
 - All four prompt templates are editable in Settings -> Action Prompts. Defaults live in
   `src/config/runtime-config.ts`, reach the web UI via `*PromptTemplateDefault`, and the

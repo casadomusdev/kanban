@@ -30,6 +30,12 @@ export interface TaskActionRowProps {
 	isOpenPrLoading?: boolean;
 	/** Transport for agent prompts on surfaces without a chat composer (terminals). */
 	onSendPrompt?: TaskKnowledgePromptTransport;
+	/**
+	 * True while the agent owns the turn, mirroring the chat composer's send/pause button.
+	 * Prompt actions grey out; Move Card To Done and the automatic-action cancel stay
+	 * usable because they stop work instead of queuing a turn.
+	 */
+	promptActionsDisabled?: boolean;
 	onMoveToTrash?: () => void;
 	isMoveToTrashLoading?: boolean;
 	onCancelAutomaticAction?: () => void;
@@ -77,6 +83,7 @@ export function TaskActionRow({
 	isCommitLoading = false,
 	isOpenPrLoading = false,
 	onSendPrompt,
+	promptActionsDisabled = false,
 	onMoveToTrash,
 	isMoveToTrashLoading = false,
 	onCancelAutomaticAction,
@@ -89,6 +96,8 @@ export function TaskActionRow({
 	});
 	const isGitActionLoading = isCommitLoading || isOpenPrLoading;
 	const showCancelAutomaticAction = Boolean(cancelAutomaticActionLabel && onCancelAutomaticAction);
+	const busyTooltip = "The agent is taking its turn. Pause it in the composer first, then send this prompt.";
+	const withBusyTooltip = (tooltip: string): string => (promptActionsDisabled ? busyTooltip : tooltip);
 
 	const knowledgeButton = (action: TaskKnowledgeAction, tooltip: string): ReactNode => (
 		<ActionButton
@@ -98,7 +107,7 @@ export function TaskActionRow({
 			onClick={() => {
 				knowledgeAction.sendKnowledgeAction(action);
 			}}
-			disabled={!knowledgeAction.canSend || knowledgeAction.isSending}
+			disabled={!knowledgeAction.canSend || knowledgeAction.isSending || promptActionsDisabled}
 			isLoading={knowledgeAction.pendingAction === action}
 		/>
 	);
@@ -107,25 +116,30 @@ export function TaskActionRow({
 		<div className="flex min-w-0 flex-wrap items-stretch gap-2 px-2 pb-3">
 			<ActionButton
 				label="Commit"
-				tooltip="Send the commit prompt to this task's agent. Use it any time, including after committing from the CLI."
+				tooltip={withBusyTooltip(
+					"Send the commit prompt to this task's agent. Use it any time, including after committing from the CLI.",
+				)}
 				variant="primary"
 				onClick={onCommit}
-				disabled={!onCommit || isGitActionLoading}
+				disabled={!onCommit || isGitActionLoading || promptActionsDisabled}
 				isLoading={isCommitLoading}
 			/>
 			<ActionButton
 				label="Open PR"
-				tooltip="Send the open-pull-request prompt to this task's agent."
+				tooltip={withBusyTooltip("Send the open-pull-request prompt to this task's agent.")}
 				variant="primary"
 				onClick={onOpenPr}
-				disabled={!onOpenPr || isGitActionLoading}
+				disabled={!onOpenPr || isGitActionLoading || promptActionsDisabled}
 				isLoading={isOpenPrLoading}
 			/>
 			{knowledgeButton(
 				"project_memory",
-				"Ask the agent to add durable project knowledge from this task to .kanban/memory.md",
+				withBusyTooltip("Ask the agent to add durable project knowledge from this task to .kanban/memory.md"),
 			)}
-			{knowledgeButton("cline_rules", "Ask the agent to capture a reusable lesson from this task in .clinerules")}
+			{knowledgeButton(
+				"cline_rules",
+				withBusyTooltip("Ask the agent to capture a reusable lesson from this task in .clinerules"),
+			)}
 			{showCancelAutomaticAction ? (
 				<span className={`${TASK_ACTION_ROW_ITEM_CLASS} min-w-0`}>
 					<Button variant="default" size="sm" fill onClick={onCancelAutomaticAction} className="whitespace-nowrap">

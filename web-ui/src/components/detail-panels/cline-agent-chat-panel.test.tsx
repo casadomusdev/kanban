@@ -1198,6 +1198,32 @@ describe("ClineAgentChatPanel", () => {
 		expect(getActionRowButton(container, "Create Project Memory").disabled).toBe(false);
 	});
 
+	it("greys out prompt actions while the agent owns the turn but keeps Move Card To Done usable", async () => {
+		await act(async () => {
+			renderPanel(
+				root,
+				<ClineAgentChatPanel
+					taskId="task-1"
+					summary={createSummary("running")}
+					onLoadMessages={async () => []}
+					onSendMessage={async () => ({ ok: true })}
+					onCancelTurn={async () => ({ ok: true })}
+					onCommit={() => {}}
+					onOpenPr={() => {}}
+					onMoveToTrash={() => {}}
+					showActionRow
+				/>,
+			);
+			await Promise.resolve();
+		});
+
+		expect(getActionRowButton(container, "Commit").disabled).toBe(true);
+		expect(getActionRowButton(container, "Open PR").disabled).toBe(true);
+		expect(getActionRowButton(container, "Create Project Memory").disabled).toBe(true);
+		expect(getActionRowButton(container, "Add to .clinerules").disabled).toBe(true);
+		expect(getActionRowButton(container, "Move Card To Done").disabled).toBe(false);
+	});
+
 	it("disables knowledge prompt buttons when the composer cannot send", async () => {
 		await act(async () => {
 			renderPanel(
