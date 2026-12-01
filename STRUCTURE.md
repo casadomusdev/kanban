@@ -131,6 +131,28 @@ Key invariants:
 | `stores/` | module-level external stores consumed with `useSyncExternalStore` |
 | `terminal/`, `resize/`, `telemetry/`, `utils/` | cross-cutting helpers |
 
+### Session usage readout
+
+```text
+SDK usage agent event (per-call deltas + cumulative totals)
+   -> cline-event-adapter     contextTokens  <- inputTokens        (per-call prompt size)
+                              usage           <- totalInputTokens / totalOutputTokens /
+                                                 totalCacheReadTokens / totalCacheWriteTokens /
+                                                 totalCost
+   -> task session summary    (RuntimeTaskSessionUsage)
+   -> ClineChatComposer       ClineContextUsageMeter  (context window bar)
+                              ClineChatCostIndicator  (running $ cost, left of Send)
+```
+
+Key invariants:
+
+- Kanban never computes cost. `totalCost` is whatever the provider reported; it stays `null` when
+  a provider does not report one, and the indicator then renders nothing rather than `$0.00`.
+- `contextTokens` is the **per-call** prompt size (which is the context size); `usage.*` are
+  **session running totals**. Do not mix them up when touching `buildUsageSummaryPatch`.
+- Shared display formatting lives in `web-ui/src/utils/format-usage.ts`
+  (`formatTokenCount`, `formatCostUsd`, `formatCostUsdDetailed`).
+
 ### Chat streaming (performance-sensitive)
 
 ```text

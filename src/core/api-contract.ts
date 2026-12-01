@@ -279,6 +279,20 @@ export const runtimeTaskTurnCheckpointSchema = z.object({
 });
 export type RuntimeTaskTurnCheckpoint = z.infer<typeof runtimeTaskTurnCheckpointSchema>;
 
+/**
+ * Cumulative token and cost totals for a session, as reported by the agent runtime.
+ * These are session running totals, not per-call values. `totalCostUsd` stays null for
+ * providers that do not report a cost.
+ */
+export const runtimeTaskSessionUsageSchema = z.object({
+	inputTokens: z.number().nonnegative(),
+	outputTokens: z.number().nonnegative(),
+	cacheReadTokens: z.number().nonnegative().default(0),
+	cacheWriteTokens: z.number().nonnegative().default(0),
+	totalCostUsd: z.number().nonnegative().nullable().default(null),
+});
+export type RuntimeTaskSessionUsage = z.infer<typeof runtimeTaskSessionUsageSchema>;
+
 export const runtimeTaskSessionSummarySchema = z.object({
 	taskId: z.string(),
 	state: runtimeTaskSessionStateSchema,
@@ -298,6 +312,8 @@ export const runtimeTaskSessionSummarySchema = z.object({
 	contextTokens: z.number().int().nonnegative().nullable().optional(),
 	/** Resolved model context window for the session, when known. */
 	contextWindowTokens: z.number().int().positive().nullable().optional(),
+	/** Cumulative token and cost totals for the session; from SDK usage events. */
+	usage: runtimeTaskSessionUsageSchema.nullable().optional(),
 	latestTurnCheckpoint: runtimeTaskTurnCheckpointSchema.nullable().optional(),
 	previousTurnCheckpoint: runtimeTaskTurnCheckpointSchema.nullable().optional(),
 });

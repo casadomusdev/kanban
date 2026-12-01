@@ -28,3 +28,13 @@
 ## Future improvements
 - [ ] Let users reorder / hide action-row buttons
 - [ ] Per-project (not just global) action prompt overrides
+
+## Next task — auto-continue (agreed design, not started)
+- [ ] Phase A: task-prompt closer (`KANBAN_STATUS: complete|partial|blocked`) — free, fixes the cause
+- [ ] Phase B: `decideAutoContinue` pure module + tier-0 heuristics + `AutoContinueJudge` interface
+      (provenance gate, plan-mode exclusion, abort/epoch cancel, checkpoint-stall detection,
+      persistent nudge budget)
+- [ ] Phase C: `SdkOneShotJudge` (default, uses the existing provider config)
+- [ ] Phase D: OpenRouter decisions client (`POST /api/alpha/decisions`, `~typesafe/jev-latest`,
+      `noul` questions, fail closed on `refusal`, `usage.cost` telemetry)
+- [ ] Phase E: settings (default off) + card-visible auto-continue counter
