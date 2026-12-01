@@ -322,6 +322,7 @@ export default function App(): ReactElement {
 		handleCancelEditTask,
 		handleExpandTaskEditToModal,
 		handleEditTaskDialogOpenChange,
+		handleDeleteEditedTask,
 		handleSaveEditedTask,
 		handleSaveAndStartEditedTask,
 		handleSaveTaskTitle,
@@ -768,6 +769,7 @@ export default function App(): ReactElement {
 			onCreateAndStart={handleSaveAndStartEditedTask}
 			onCancel={handleCancelEditTask}
 			onExpandToModal={handleExpandTaskEditToModal}
+			onDelete={handleDeleteEditedTask}
 			startInPlanMode={editTaskStartInPlanMode}
 			onStartInPlanModeChange={setEditTaskStartInPlanMode}
 			startInPlanModeDisabled={isEditTaskStartInPlanModeDisabled}
@@ -1139,6 +1141,7 @@ export default function App(): ReactElement {
 					variant="edit"
 					open={isEditTaskDialogOpen}
 					onOpenChange={handleEditTaskDialogOpenChange}
+					onDelete={handleDeleteEditedTask}
 					prompt={editTaskPrompt}
 					onPromptChange={setEditTaskPrompt}
 					images={editTaskImages}
