@@ -1,36 +1,32 @@
-# TODO — chat performance & memory
+# TODO — per-project auto memory
 
-## Phase 1 — Reduce re-render / GC pressure
-- [x] Coalesce `task_chat_message` broadcasts in `src/server/runtime-state-hub.ts`
-- [x] Batch client chat-delta notifications in the chat message store (microtask)
-- [x] Replace per-delta `JSON.stringify(meta)` equality with shallow compare
+## Phase 1 — Repo memories + injection + UI + size + settings (done)
+- [x] Memory contract types in `api-contract.ts`
+- [x] `src/memory/project-memory-paths.ts` + `project-memory-store.ts`
+- [x] `src/memory/project-memory-settings.ts` + `project-memory-prompt.ts`
+- [x] Thread main repo root through session start; inject `# Project Memory`
+- [x] `src/trpc/memory-api.ts` + app-router/runtime-server wiring
+- [x] `src/commands/memory.ts` (show/append/set/clear/size/consolidate/compact)
+- [x] Memory settings section + hook + size indicator
 
-## Phase 2 — Remove chat from top-level App store (memory + re-renders)
-- [x] Add `web-ui/src/runtime/task-chat-messages.ts` shared helpers
-- [x] Add `web-ui/src/stores/chat-message-store.ts` (subscribe-only retention, cap)
-- [x] Extract reducer to `runtime-state-stream-reducer.ts`; drop chat state
-- [x] Feed websocket chat events into the store, not the reducer
-- [x] Update `useProjectNavigation` + `App.tsx` wiring
-- [x] Update `CardDetailView` and `useHomeSidebarAgentPanel` to `useTaskChatStream`
-- [x] Remove unused `selectLatestTaskChatMessageForTask` / `selectTaskChatMessagesForTask`
+## Phase 2 — Local archive + auto-capture (done)
+- [x] `src/memory/project-memory-archive.ts` (local JSONL, rotate, read/clear)
+- [x] `onDiscard` hook in `cline-message-repository.ts` → local archive
+- [x] Repo-local memory is read from `.kanban/` on session start (import is implicit)
 
-## Phase 3 — Render performance
-- [x] Virtualize chat list with `react-virtuoso` (jsdom-safe fallback)
-- [x] `React.memo` message item + markdown content
+## Phase 3 — Consolidation + compaction (done)
+- [x] `runSdkOneShotCompletion` in `sdk-provider-boundary.ts` (default model)
+- [x] `project-memory-consolidation.ts` (per-workspace queue)
+- [x] `project-memory-scheduler.ts` (5-min, unref'd) + manual jobs
+- [x] Editable creation/compaction prompts (per-project overrides)
+- [x] Auto-compaction when memory exceeds `maxBytes`
 
-## Phase 4 — Server-side retention bounds
-- [x] LRU-cap `hydratedMessagesByTaskId`
-- [x] Trim idle/completed task messages in `InMemoryClineMessageRepository`
-
-## Phase 5 — Tests & docs
-- [x] Add unit tests for chat message helpers and store retention rules
-- [x] Run web typecheck + web tests + runtime typecheck
-- [x] Update `docs/architecture.md` and add `STRUCTURE.md`
+## Validation
+- [x] runtime + web typecheck
+- [x] Biome on changed files
+- [ ] unit tests: store, archive, settings, prompts, consolidation (mock LLM), size
 
 ## Future improvements
-- [ ] **Capture discarded messages**: once the per-project auto-memory feature
-      is built, persist/forward messages that are currently dropped by the
-      client retention cap, idle server-side trimming, or home-session rotation,
-      so no history is lost.
-- [ ] Cache `sessionHost.list()` results / maintain a sessionId→taskId index to
-      avoid listing all SDK sessions on persisted history reads.
+- [ ] Add unit/integration tests for the memory pipeline (mock `runCompletion`)
+- [ ] Cross-project memory search / promotion
+- [ ] Per-project consolidation cadence setting (currently fixed 5-min scheduler)

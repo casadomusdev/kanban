@@ -31,6 +31,7 @@ kanban/
 | `cline-sdk/` | native Cline integration behind local boundary modules |
 | `workspace/` | worktrees, git operations, diffs, checkpoints, file search |
 | `projects/`, `config/`, `state/`, `prompts/` | project paths, runtime config, persisted state, prompts |
+| `memory/` | repo-local `.kanban/` memories, local raw-history archive, consolidation/compaction |
 
 ### Native Cline boundary (`src/cline-sdk/`)
 
@@ -67,6 +68,35 @@ Key invariants:
   preset changes what "stock Cline behaviour" means.
 - `cline-context-overflow-compaction.ts` is only the reactive fallback for providers that
   still reject a request, and it owns the user-facing overflow copy.
+
+### Project memory
+
+Per-project memory is stored **inside the repo** at `<repoRoot>/.kanban/`. Only distilled
+memories are committed; raw history never is.
+
+```text
+session starts (task + home)
+   -> resolveProjectMemoryInjection(repoPath)   (reads <repo>/.kanban/memory.md)
+   -> appended to the agent's system prompt (or prompt-prefix fallback)
+
+Cline chat trims in-memory window
+   -> InMemoryClineMessageRepository.onDiscard
+   -> project-memory-archive (LOCAL: ~/.cline/kanban/workspaces/<id>/archive/*.jsonl)
+
+consolidation scheduler / manual job
+   -> project-memory-consolidation
+        reads archive + existing memory
+        -> runSdkOneShotCompletion (default model, via sdk-provider-boundary)
+        -> writes <repo>/.kanban/memory.md (size-capped), clears consumed archive
+   -> project-memory-compaction when memory exceeds maxBytes
+```
+
+Key invariants:
+
+- `src/memory/*` never imports `@clinebot/*`; LLM passes go through `sdk-provider-boundary.ts`.
+- Injection reads the **main repo root**, not the task worktree, so worktrees always see current memory.
+- `.kanban/config.json` holds per-project overrides; `~/.cline/kanban/memory-defaults.json` holds global defaults.
+- The consolidation scheduler is unref'd and best-effort; it never blocks task startup.
 
 ## Web UI (`web-ui/src/`)
 
@@ -110,6 +140,8 @@ Key invariants:
 - Workspace state/project config: per-project board/UI state.
 - Cline provider settings, keys, OAuth tokens: SDK-backed provider store.
 - Cline chat history: SDK persisted session artifacts (source of truth on reload).
+- Project memory: `<repo>/.kanban/memory.md` (committed) + `.kanban/config.json` (overrides).
+- Raw memory history archive: `~/.cline/kanban/workspaces/<id>/archive/*.jsonl` (local only, never git).
 
 ## Testing
 
