@@ -24,7 +24,7 @@ kanban/
 | Path | Responsibility |
 | --- | --- |
 | `cli.ts`, `index.ts` | CLI entry, startup/shutdown, runtime wiring |
-| `core/` | shared contracts, agent catalog, validation, task helpers |
+| `core/` | shared contracts, agent catalog, validation, task helpers, shutdown budget |
 | `server/` | HTTP server, workspace registry, runtime state hub, assets |
 | `trpc/` | tRPC routers (`app-router`, `runtime-api`, `workspace-api`, `projects-api`, `hooks-api`) |
 | `terminal/` | PTY sessions, terminal state mirror, websocket bridge |
@@ -45,6 +45,28 @@ to import `@clinebot/*` directly. Everything else talks to:
 - `cline-compaction-settings.ts` — aggressiveness presets → SDK `CoreCompactionConfig`
 - `cline-compaction-resolver.ts` — runtime config + catalog context window → compaction config
 - `cline-task-session-service.ts` — task-oriented facade used by `runtime-api.ts`
+
+### Shutdown
+
+```text
+SIGINT / SIGTERM / SIGHUP
+   -> core/graceful-shutdown.ts   duplicate-signal suppression + wall-clock watchdog
+   -> server/shutdown-coordinator (stop PTY sessions -> persist interrupted cards
+                                   -> delete task worktrees -> close runtime server
+                                   -> clean worktree setup locks)
+   -> cli.ts onTimeout            forced exit when the budget expires
+```
+
+Key invariants:
+
+- The watchdog budget is resolved by `core/shutdown-timeout.ts`:
+  `--shutdown-timeout <ms>` > `KANBAN_SHUTDOWN_TIMEOUT_MS` > 120s default. It caps the
+  **whole** cleanup sequence from the moment the signal arrives — it is not an inactivity
+  timer, so slow cleanup work consumes the same single budget.
+- `--skip-shutdown-cleanup` bypasses session interruption and worktree deletion entirely.
+- Outer launchers keep their own force-kill caps around that budget: the desktop shell
+  SIGKILLs its runtime child after 30s (`DEFAULT_CHILD_SHUTDOWN_TIMEOUT_MS`) and
+  `scripts/dogfood.mjs` after 150s.
 
 ### Context compaction
 
