@@ -26,6 +26,14 @@
 - [ ] Measure the reported projects again (done-count, switch time, click time)
 
 ## Future improvements
+- [ ] Resolve task base refs against `origin/<baseRef>` (or warn) when the local branch is behind
+      the remote: a stale local branch silently creates task worktrees on old commits
+- [ ] Add a runtime-instance lock so two Kanban processes cannot share `~/.cline/kanban`
+- [ ] Prune `~/.cline/kanban/task-worktree-state` records for permanently deleted cards
+- [ ] Recover a broken worktree HEAD from `<gitCommonDir>/worktrees/<id>/HEAD` when the
+      checkout's `.git` link is gone but the admin entry still exists
+- [ ] Split `src/workspace/task-worktree.ts` (~860 lines) into creation, preservation and
+      ignored-path mirroring modules
 - [ ] Virtualize the Done column instead of incrementally mounting it
 - [ ] Push per-project task counts as a small dedicated stream frame instead of rebuilding
       the whole `projects` array

@@ -65,9 +65,45 @@ Key invariants:
   **whole** cleanup sequence from the moment the signal arrives — it is not an inactivity
   timer, so slow cleanup work consumes the same single budget.
 - `--skip-shutdown-cleanup` bypasses session interruption and worktree deletion entirely.
+- Cleanup is scoped to workspaces this runtime **manages**. Indexed workspaces it never
+  opened belong to another Kanban instance and are left to that instance.
 - Outer launchers keep their own force-kill caps around that budget: the desktop shell
   SIGKILLs its runtime child after 30s (`DEFAULT_CHILD_SHUTDOWN_TIMEOUT_MS`) and
   `scripts/dogfood.mjs` after 150s.
+
+### Task worktrees
+
+```text
+card -> in progress / session start
+   -> ensureTaskWorktreeIfDoesntExist
+        probe worktree path
+          ready       -> reuse, refresh the saved head record, mirror ignored paths
+          missing     -> git worktree add --detach <commit>
+          broken      -> preserve patch + head commit, rebuild, warn
+          unavailable -> return ok:false, touch nothing
+        rebuild commit = saved patch commit > saved head commit > task base ref
+trash / shutdown cleanup / project removal
+   -> deleteTaskWorktree: capture dirty patch + always record HEAD commit -> remove
+```
+
+Key invariants:
+
+- Worktrees are disposable, so a delete must leave enough state behind to rebuild them
+  exactly: `~/.cline/kanban/trashed-task-patches/<task>.<head>.patch` only covers *dirty*
+  changes, and `~/.cline/kanban/task-worktree-state/<task>.json` records the worktree HEAD
+  commit. Rebuilding from the task base ref alone rewinds a task that committed its work
+  inside its own worktree.
+- Only a probe failure that proves the directory is not a usable worktree
+  (`isRebuildableWorktreeProbeError`) may trigger a rebuild. Every other git failure
+  returns `ok:false`: force-removing a healthy worktree on a transient git error is how
+  uncommitted task work was lost.
+- Shutdown cleanup only interrupts, trashes and deletes worktrees for workspaces this
+  runtime **manages**. An indexed workspace it never opened belongs to another Kanban
+  instance, whose live tasks must not be destroyed.
+- The commit/PR prompt templates never check out the base ref inside the task worktree;
+  they publish via `git push origin HEAD:refs/heads/<base>` or a scratch worktree. Prompts
+  saved verbatim from older defaults are migrated on load
+  (`config/legacy-default-prompt-templates.ts`).
 
 ### Context compaction
 
