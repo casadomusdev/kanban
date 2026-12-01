@@ -46,6 +46,12 @@
       `task-inline-create-card.tsx` into one reusable component
 - [ ] Let users reorder / hide action-row buttons
 - [ ] Per-project (not just global) action prompt overrides
+- [ ] Offer `delivery: "steer"` as a "nudge without interrupting" composer variant
+- [ ] Show a composer hint while the agent owns the turn ("Enter interrupts and sends")
+- [ ] Surface the interrupted turn in the transcript ("turn interrupted by reply")
+- [ ] Split `src/cline-sdk/cline-task-session-service.ts` (~950 lines) into turn and
+      lifecycle modules
+- [ ] Cover the interrupt-then-send path in the web-ui chat panel tests
 
 ## Next task — auto-continue (agreed design, not started)
 - [ ] Phase A: task-prompt closer (`KANBAN_STATUS: complete|partial|blocked`) — free, fixes the cause

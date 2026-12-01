@@ -43,6 +43,7 @@ to import `@clinebot/*` directly. Everything else talks to:
 - `cline-message-repository.ts` — disposable in-memory chat cache backed by SDK
   persistence; LRU-bounds hydrated tasks and trims idle entries
 - `cline-event-adapter.ts` + `cline-session-state.ts` — event → state mutations
+- `cline-turn-settle.ts` — tracks whether an interrupted turn actually stopped
 - `cline-compaction-settings.ts` — aggressiveness presets → SDK `CoreCompactionConfig`
 - `cline-compaction-resolver.ts` — runtime config + catalog context window → compaction config
 - `cline-task-session-service.ts` — task-oriented facade used by `runtime-api.ts`
@@ -126,6 +127,34 @@ Key invariants:
   preset changes what "stock Cline behaviour" means.
 - `cline-context-overflow-compaction.ts` is only the reactive fallback for providers that
   still reject a request, and it owns the user-facing overflow copy.
+
+### Sending a reply mid-turn
+
+A message typed while the agent owns the turn interrupts that turn and is then delivered as a
+real turn on the *same* SDK session. The queue path is deliberately not used.
+
+```text
+runtime.sendTaskChatMessage (trpc)
+   -> cline-task-session-service.sendTaskSessionInput
+        summary.state === "running"
+          -> interruptInFlightTurn
+               pendingTurnCancelTaskIds.add(taskId)   (late events collapse to "Turn canceled")
+               cline-session-runtime.abortTaskSession  (abort keeps the session bound)
+               cline-turn-settle.waitForSettle         (resolved by onTurnEnded, 5s fallback)
+        -> push user message + emit running summary
+        -> cline-session-runtime.sendTaskSessionInput -> ClineCore.send (no delivery hint)
+```
+
+Key invariants:
+
+- `ended` is a **turn** boundary for interactive sessions, not session death. The runtime keeps
+  the task→session binding (and the MCP tool bundle) across turns; only `stop`, `clear`,
+  `dispose`, or a send that reports `session not found` drops it.
+- Interrupting must wait for the turn's terminal event: the SDK drops prompts that arrive while
+  a session is still aborting and wipes its pending-prompt queue on abort, so a send during that
+  window looks delivered but never runs.
+- `cline-event-adapter` reports terminal events through `onTurnEnded`; never infer a turn
+  boundary from `ended.payload.reason` strings.
 
 ### Workspace state caching
 

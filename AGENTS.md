@@ -105,6 +105,15 @@ Misc. tribal knowledge
   Pause when `summary.state` is `running`, so `promptActionsDisabled` greys out Commit /
   Open PR / knowledge prompts then too. Never gate `Move Card To Done` (or the
   automatic-action cancel) on that flag - they are the escape hatches while a turn runs.
+- A chat message typed while the agent owns the turn interrupts that turn and is then sent for
+  real (`interruptInFlightTurn` in `cline-task-session-service.ts`). Do not put it back on the
+  SDK's pending-prompt queue: `PendingPromptsController.enqueue` returns silently while a
+  session is `aborting`, and `abort` calls `clearAborted`, so a queued reply after a Pause is
+  dropped while Kanban still shows it in the transcript. `CoreSessionConfig`'s `ended` event is
+  a *turn* boundary for interactive sessions (`completeInteractiveTurn`), not session death: the
+  runtime must keep the task→session binding and the MCP tool bundle across turns, or every
+  follow-up message restarts the SDK session from persisted history and the drained turn's
+  events can no longer be routed to the task.
 - All four agent action prompts (commit, PR, project memory, .clinerules) are editable in
   Settings -> Action Prompts and stored in `~/.cline/kanban/config.json` as
   `<name>PromptTemplate`, with the built-in text shipped as `<name>PromptTemplateDefault` from
