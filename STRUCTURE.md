@@ -1,0 +1,99 @@
+# Kanban — Project Structure
+
+Kanban is a local, long-lived runtime plus a browser control client for running many
+coding agents in parallel. Each task card can get its own git worktree and agent
+session. The runtime owns git, worktrees, PTY terminals, and native Cline sessions;
+the web UI streams live state over a websocket instead of polling.
+
+## Top level
+
+```text
+kanban/
+├── src/                  runtime (Node): CLI, tRPC, git, terminals, Cline SDK boundary
+├── web-ui/               browser app (React + Vite)
+├── packages/desktop/     desktop wrapper/orchestrator
+├── test/                 runtime unit/integration tests (vitest)
+├── docs/                 stable human-facing architecture/onboarding docs
+├── .plan/                active plans and deep change-history context
+├── scripts/              build/dev/dogfood tooling
+└── packages/             workspace packages
+```
+
+## Runtime (`src/`)
+
+| Path | Responsibility |
+| --- | --- |
+| `cli.ts`, `index.ts` | CLI entry, startup/shutdown, runtime wiring |
+| `core/` | shared contracts, agent catalog, validation, task helpers |
+| `server/` | HTTP server, workspace registry, runtime state hub, assets |
+| `trpc/` | tRPC routers (`app-router`, `runtime-api`, `workspace-api`, `projects-api`, `hooks-api`) |
+| `terminal/` | PTY sessions, terminal state mirror, websocket bridge |
+| `cline-sdk/` | native Cline integration behind local boundary modules |
+| `workspace/` | worktrees, git operations, diffs, checkpoints, file search |
+| `projects/`, `config/`, `state/`, `prompts/` | project paths, runtime config, persisted state, prompts |
+
+### Native Cline boundary (`src/cline-sdk/`)
+
+`sdk-provider-boundary.ts` and `sdk-runtime-boundary.ts` are the only modules allowed
+to import `@clinebot/*` directly. Everything else talks to:
+
+- `cline-provider-service.ts` — provider settings, models, OAuth, launch config
+- `cline-session-runtime.ts` — live SDK session host + task/session bindings
+- `cline-message-repository.ts` — disposable in-memory chat cache backed by SDK
+  persistence; LRU-bounds hydrated tasks and trims idle entries
+- `cline-event-adapter.ts` + `cline-session-state.ts` — event → state mutations
+- `cline-task-session-service.ts` — task-oriented facade used by `runtime-api.ts`
+
+## Web UI (`web-ui/src/`)
+
+| Path | Responsibility |
+| --- | --- |
+| `App.tsx` | composition root (hooks → surfaces) |
+| `hooks/` | domain logic (navigation, sessions, chat, git actions, terminals) |
+| `components/` | rendering; `ui/` holds Button/Dialog/Tooltip/etc primitives |
+| `runtime/` | tRPC client, state-stream hook + reducer, workspace/config queries |
+| `stores/` | module-level external stores consumed with `useSyncExternalStore` |
+| `terminal/`, `resize/`, `telemetry/`, `utils/` | cross-cutting helpers |
+
+### Chat streaming (performance-sensitive)
+
+```text
+runtime cline event
+   -> cline-message-repository.emitMessage
+   -> runtime-state-hub  (coalesces task_chat_message frames, ~60ms)
+   -> websocket /api/runtime/ws
+   -> useRuntimeStateStream (onmessage)
+        ├─ session/project/workspace events -> runtime-state-stream-reducer
+        └─ task_chat_message/cleared       -> stores/chat-message-store
+   -> useTaskChatStream(taskId) (subscribed surfaces only)
+   -> useClineChatSession (merges on-demand history + live deltas)
+   -> ClineChatMessageList (react-virtuoso in browser, plain fallback in jsdom)
+```
+
+Key invariants:
+
+- Streamed chat is **not** stored in the top-level App reducer, so chat deltas do not
+  re-render the whole app.
+- `chat-message-store` retains messages only for tasks with an active subscriber and
+  caps retention; unobserved threads fall back to on-demand history loads.
+- `task-chat-messages.ts` is the single equality/upsert/merge implementation shared by
+  the store and the chat session hook.
+
+## Configuration & persistence
+
+- Kanban runtime config: selected agent, shortcuts, prompt templates, project list.
+- Workspace state/project config: per-project board/UI state.
+- Cline provider settings, keys, OAuth tokens: SDK-backed provider store.
+- Cline chat history: SDK persisted session artifacts (source of truth on reload).
+
+## Testing
+
+```bash
+npm run test            # runtime tests (vitest)
+npm run web:test        # web UI tests (vitest, jsdom)
+npm run typecheck       # runtime typecheck
+npm run web:typecheck   # web UI typecheck
+```
+
+Runtime tests: `test/runtime/` (unit), `test/integration/` (flows).
+Web tests live next to source as `*.test.ts(x)`.
