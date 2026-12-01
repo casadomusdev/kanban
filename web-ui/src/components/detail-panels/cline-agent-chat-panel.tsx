@@ -21,9 +21,8 @@ import {
 	getClineReasoningEnabledModelIds,
 } from "@/components/detail-panels/cline-model-picker-options";
 import { ClineThinkingIndicator } from "@/components/detail-panels/cline-thinking-indicator";
-import { Button } from "@/components/ui/button";
+import { TaskActionRow } from "@/components/detail-panels/task-action-row";
 import { Link } from "@/components/ui/link";
-import { Spinner } from "@/components/ui/spinner";
 import { useClineChatPanelController } from "@/hooks/use-cline-chat-panel-controller";
 import type { ClineChatActionResult } from "@/hooks/use-cline-chat-runtime-actions";
 import type { ClineChatMessage } from "@/hooks/use-cline-chat-session";
@@ -56,13 +55,14 @@ const ClineCreditLimitNotice = React.memo(function ClineCreditLimitNotice() {
 
 export interface ClineAgentChatPanelHandle {
 	appendToDraft: (text: string) => void;
-	sendText: (text: string) => Promise<void>;
+	sendText: (text: string) => Promise<boolean>;
 }
 
 export interface ClineAgentChatPanelProps {
 	taskId: string;
 	summary: RuntimeTaskSessionSummary | null;
-	taskColumnId?: string;
+	/** Main repo root, used by the action row to build knowledge prompts. */
+	projectRepoPath?: string | null;
 	defaultMode?: RuntimeTaskSessionMode;
 	composerPlaceholder?: string;
 	showComposerModeToggle?: boolean;
@@ -93,7 +93,8 @@ export interface ClineAgentChatPanelProps {
 	isMoveToTrashLoading?: boolean;
 	onCancelAutomaticAction?: () => void;
 	cancelAutomaticActionLabel?: string | null;
-	showMoveToTrash?: boolean;
+	/** Renders the shared action row; the row itself decides which buttons are usable. */
+	showActionRow?: boolean;
 }
 
 export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, ClineAgentChatPanelProps>(
@@ -101,7 +102,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 		{
 			taskId,
 			summary,
-			taskColumnId = "in_progress",
+			projectRepoPath = null,
 			defaultMode = "act",
 			composerPlaceholder = "Ask Cline to add, edit, start, or link tasks",
 			showComposerModeToggle = true,
@@ -124,7 +125,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			isMoveToTrashLoading = false,
 			onCancelAutomaticAction,
 			cancelAutomaticActionLabel,
-			showMoveToTrash = false,
+			showActionRow = false,
 		},
 		ref,
 	): ReactElement {
@@ -136,9 +137,8 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			isSending,
 			canSend,
 			canCancel,
-			showReviewActions,
+			showActionRow: shouldShowActionRow,
 			showAgentProgressIndicator,
-			showActionFooter,
 			showCancelAutomaticAction,
 			handleSendText,
 			handleSendDraft,
@@ -146,7 +146,6 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 		} = useClineChatPanelController({
 			taskId,
 			summary,
-			taskColumnId,
 			onSendMessage,
 			onCancelTurn,
 			onLoadMessages,
@@ -157,7 +156,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			onMoveToTrash,
 			onCancelAutomaticAction,
 			cancelAutomaticActionLabel,
-			showMoveToTrash,
+			showActionRow,
 		});
 		// TODO: Persist per-task mode immediately when toggled so page refresh restores unsent mode changes.
 		const modeByTaskIdRef = useRef<Map<string, RuntimeTaskSessionMode>>(new Map());
@@ -323,21 +322,34 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			[draft, setDraft],
 		);
 
-		const handleSendComposerText = useCallback(
-			async (text: string): Promise<void> => {
+		const persistModelSettingsThenSend = useCallback(
+			async (text: string, sendMode: RuntimeTaskSessionMode): Promise<boolean> => {
 				if (isSavingModel) {
-					return;
+					return false;
 				}
 				if (clineSettings.hasUnsavedChanges) {
 					const saved = await persistClineModelSettings();
 					if (!saved) {
-						return;
+						return false;
 					}
 				}
-				await handleSendText(text, mode);
+				return await handleSendText(text, sendMode);
 			},
-			[clineSettings.hasUnsavedChanges, handleSendText, isSavingModel, mode, persistClineModelSettings],
+			[clineSettings.hasUnsavedChanges, handleSendText, isSavingModel, persistClineModelSettings],
 		);
+
+		const handleSendComposerText = useCallback(
+			async (text: string): Promise<boolean> => await persistModelSettingsThenSend(text, mode),
+			[mode, persistModelSettingsThenSend],
+		);
+
+		// Action-row prompts always act: writing memory or rules must not inherit a plan-mode composer.
+		const handleSendActionPrompt = useCallback(
+			async (prompt: string): Promise<boolean> => await persistModelSettingsThenSend(prompt, "act"),
+			[persistModelSettingsThenSend],
+		);
+		// Without a chat transport the prompt buttons stay visible but disabled.
+		const sendActionPrompt = onSendMessage ? handleSendActionPrompt : undefined;
 
 		useImperativeHandle(
 			ref,
@@ -375,7 +387,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
 				<ClineChatMessageList
 					messages={messages}
-					scrollKey={`${showAgentProgressIndicator}:${showActionFooter}:${showReviewActions}:${showCancelAutomaticAction}:${isCreditLimitNoticeVisible}`}
+					scrollKey={`${showAgentProgressIndicator}:${shouldShowActionRow}:${showCancelAutomaticAction}:${isCreditLimitNoticeVisible}`}
 					footer={
 						<>
 							{showAgentProgressIndicator ? <ClineThinkingIndicator /> : null}
@@ -423,39 +435,19 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 						contextWindowTokens={summary?.contextWindowTokens ?? null}
 					/>
 				</div>
-				{showActionFooter ? (
-					<div className="flex flex-col gap-2 px-3 pb-3">
-						{showReviewActions ? (
-							<div className="flex gap-2">
-								<Button
-									variant="primary"
-									size="sm"
-									fill
-									disabled={isCommitLoading || isOpenPrLoading}
-									onClick={onCommit}
-								>
-									{isCommitLoading ? "..." : "Commit"}
-								</Button>
-								<Button
-									variant="primary"
-									size="sm"
-									fill
-									disabled={isCommitLoading || isOpenPrLoading}
-									onClick={onOpenPr}
-								>
-									{isOpenPrLoading ? "..." : "Open PR"}
-								</Button>
-							</div>
-						) : null}
-						{cancelAutomaticActionLabel && onCancelAutomaticAction ? (
-							<Button variant="default" fill onClick={onCancelAutomaticAction}>
-								{cancelAutomaticActionLabel}
-							</Button>
-						) : null}
-						<Button variant="danger" fill disabled={isMoveToTrashLoading} onClick={onMoveToTrash}>
-							{isMoveToTrashLoading ? <Spinner size={14} /> : "Move Card To Done"}
-						</Button>
-					</div>
+				{shouldShowActionRow ? (
+					<TaskActionRow
+						projectRepoPath={projectRepoPath}
+						onCommit={onCommit}
+						onOpenPr={onOpenPr}
+						isCommitLoading={isCommitLoading}
+						isOpenPrLoading={isOpenPrLoading}
+						onSendPrompt={sendActionPrompt}
+						onMoveToTrash={onMoveToTrash}
+						isMoveToTrashLoading={isMoveToTrashLoading}
+						onCancelAutomaticAction={onCancelAutomaticAction}
+						cancelAutomaticActionLabel={cancelAutomaticActionLabel}
+					/>
 				) : null}
 			</div>
 		);

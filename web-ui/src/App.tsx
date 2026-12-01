@@ -567,8 +567,8 @@ export default function App(): ReactElement {
 		handleCancelAutomaticTaskAction,
 		handleOpenClearTrash,
 		handleConfirmClearTrash,
-		handleAddReviewComments,
-		handleSendReviewComments,
+		handleAppendSessionPrompt,
+		handleSendSessionPrompt,
 		moveToTrashLoadingById,
 		trashTaskCount,
 	} = useBoardInteractions({
@@ -1040,11 +1040,12 @@ export default function App(): ReactElement {
 									onRestoreTaskFromTrash={handleRestoreTaskFromTrash}
 									onCancelAutomaticTaskAction={handleCancelAutomaticTaskAction}
 									onAddReviewComments={(taskId: string, text: string) => {
-										void handleAddReviewComments(taskId, text);
+										void handleAppendSessionPrompt(taskId, text);
 									}}
 									onSendReviewComments={(taskId: string, text: string) => {
-										void handleSendReviewComments(taskId, text);
+										void handleSendSessionPrompt(taskId, text);
 									}}
+									onSendTaskPrompt={handleSendSessionPrompt}
 									onSendClineChatMessage={sendTaskChatMessage}
 									onCancelClineChatTurn={cancelTaskChatTurn}
 									onLoadClineChatMessages={fetchTaskChatMessages}

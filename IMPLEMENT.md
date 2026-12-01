@@ -1,3 +1,3 @@
-# IMPLEMENT — Per-project auto memory
+# IMPLEMENT
 
 No active implementation task.

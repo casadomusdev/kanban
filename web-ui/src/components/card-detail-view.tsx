@@ -201,6 +201,7 @@ export function CardDetailView({
 	moveToTrashLoadingById,
 	onAddReviewComments,
 	onSendReviewComments,
+	onSendTaskPrompt,
 	onSendClineChatMessage,
 	onCancelClineChatTurn,
 	onLoadClineChatMessages,
@@ -257,6 +258,8 @@ export function CardDetailView({
 	moveToTrashLoadingById?: Record<string, boolean>;
 	onAddReviewComments?: (taskId: string, text: string) => void;
 	onSendReviewComments?: (taskId: string, text: string) => void;
+	/** Types a prompt into a terminal agent session (action-row knowledge prompts). */
+	onSendTaskPrompt?: (taskId: string, text: string) => Promise<void>;
 	onSendClineChatMessage?: (
 		taskId: string,
 		text: string,
@@ -360,7 +363,8 @@ export function CardDetailView({
 	const detailContentPanelPercent = `${((1 - taskCardsPanelRatio) * 100).toFixed(1)}%`;
 	const agentPanelPercent = `${(agentPanelRatio * 100).toFixed(1)}%`;
 	const diffPanelPercent = `${((1 - agentPanelRatio) * 100).toFixed(1)}%`;
-	const showMoveToTrashActions = selection.column.id === "review" || selection.column.id === "in_progress";
+	// Only active task columns get the action row; backlog/trash cards have no worktree or session to act on.
+	const showActionRow = selection.column.id === "review" || selection.column.id === "in_progress";
 	const isTaskTerminalEnabled = selection.column.id === "in_progress" || selection.column.id === "review";
 	const effectiveTaskAgentId = sessionSummary?.agentId ?? selection.card.agentId ?? selectedAgentId;
 	const showClineAgentChatPanel = isNativeClineAgentSelected(effectiveTaskAgentId);
@@ -499,6 +503,19 @@ export function CardDetailView({
 		[onSendReviewComments, selection.card.id, showClineAgentChatPanel],
 	);
 
+	// Native Cline chat sends action-row prompts through its own composer; terminal
+	// agents need the prompt typed into the session instead.
+	const handleSendAgentPrompt = useCallback(
+		async (prompt: string): Promise<boolean> => {
+			if (!onSendTaskPrompt) {
+				return false;
+			}
+			await onSendTaskPrompt(selection.card.id, prompt);
+			return true;
+		},
+		[onSendTaskPrompt, selection.card.id],
+	);
+
 	const showBottomTerminal = bottomTerminalOpen && !!bottomTerminalTaskId;
 
 	const agentChatPanel = showClineAgentChatPanel ? (
@@ -506,7 +523,7 @@ export function CardDetailView({
 			ref={clineAgentChatPanelRef}
 			taskId={selection.card.id}
 			summary={sessionSummary}
-			taskColumnId={selection.column.id}
+			projectRepoPath={workspacePath ?? null}
 			defaultMode="act"
 			showComposerModeToggle={false}
 			workspaceId={currentProjectId}
@@ -523,7 +540,7 @@ export function CardDetailView({
 			onOpenPr={onAgentOpenPrTask ? () => onAgentOpenPrTask(selection.card.id) : undefined}
 			isCommitLoading={agentCommitTaskLoadingById?.[selection.card.id] ?? false}
 			isOpenPrLoading={agentOpenPrTaskLoadingById?.[selection.card.id] ?? false}
-			showMoveToTrash={showMoveToTrashActions}
+			showActionRow={showActionRow}
 			onMoveToTrash={onMoveToTrash}
 			isMoveToTrashLoading={isMoveToTrashLoading}
 			onCancelAutomaticAction={
@@ -550,7 +567,9 @@ export function CardDetailView({
 			isOpenPrLoading={agentOpenPrTaskLoadingById?.[selection.card.id] ?? false}
 			showSessionToolbar={false}
 			autoFocus
-			showMoveToTrash={showMoveToTrashActions}
+			projectRepoPath={workspacePath ?? null}
+			onSendPrompt={handleSendAgentPrompt}
+			showActionRow={showActionRow}
 			onMoveToTrash={onMoveToTrash}
 			isMoveToTrashLoading={isMoveToTrashLoading}
 			onCancelAutomaticAction={
@@ -566,7 +585,6 @@ export function CardDetailView({
 			panelBackgroundColor="var(--color-surface-0)"
 			terminalBackgroundColor={terminalThemeColors.surfacePrimary}
 			cursorColor={terminalThemeColors.textPrimary}
-			taskColumnId={selection.column.id}
 		/>
 	);
 

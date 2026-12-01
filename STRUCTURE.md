@@ -176,6 +176,35 @@ TaskInlineCreateCard (mode="edit")
   "Edit in dialog" -> onExpandToModal -> TaskCreateDialog variant="edit"
 ```
 
+### Task action row
+
+The row under the agent composer in the task detail view is one shared component,
+`components/detail-panels/task-action-row.tsx`, used by both the native Cline chat
+panel and the CLI terminal panel.
+
+```text
+card-detail-view  (showActionRow = in_progress | review, projectRepoPath = main repo root)
+   ├─ ClineAgentChatPanel -> onSendPrompt = composer send (forces act mode)
+   └─ AgentTerminalPanel  -> onSendPrompt = onSendTaskPrompt (types into the session)
+
+TaskActionRow
+   ├─ Commit / Open PR      -> onCommit / onOpenPr (useGitActions -> chat or terminal)
+   ├─ Create Project Memory -> buildTaskKnowledgePrompt("project_memory")
+   ├─ Add to .clinerules    -> buildTaskKnowledgePrompt("cline_rules")
+   └─ Move Card To Done     -> pinned right with ml-auto
+```
+
+Key invariants:
+
+- Buttons are **always rendered**. They are disabled only when the handler is missing
+  or that action is in flight — never hidden because the worktree looks clean, since a
+  commit/PR may have been produced from the CLI.
+- Commit/PR prompts are never column-gated: `useGitActions` sends them from any column.
+- Knowledge prompts always run in `act` mode so memory/rules get written.
+- The project-memory prompt needs the **main repo root** (`projectRepoPath`), because
+  `<repo>/.kanban/memory.md` is not inside the task worktree; the `.clinerules` prompt
+  targets the task worktree instead so the learning can be committed with the task.
+
 ## Configuration & persistence
 
 - Kanban runtime config: selected agent, shortcuts, prompt templates, project list,
