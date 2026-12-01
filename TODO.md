@@ -28,3 +28,9 @@
       `server.close()` draining HTTP connections.
 - [ ] Consider `server.closeAllConnections()` during shutdown so a lingering HTTP keep-alive
       cannot stall `server.close()`.
+- [ ] Extract the shared task settings cluster (plan mode, branch ref, auto review,
+      agent/model picker) out of `task-create-dialog.tsx` and
+      `task-inline-create-card.tsx` into one reusable component.
+- [ ] Decide whether closing the inline editor's "extend to modal" dialog should return
+      to the inline editor (reversible expansion) instead of discarding the whole edit.
+

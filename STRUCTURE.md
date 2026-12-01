@@ -125,6 +125,27 @@ Key invariants:
 - `task-chat-messages.ts` is the single equality/upsert/merge implementation shared by
   the store and the chat session hook.
 
+### Inline task editor
+
+The backlog inline editor (`components/task-inline-create-card.tsx`) is rendered by the
+home board when no task detail is open, and by the detail sidebar (`ColumnContextPanel`)
+when one is. It must be mounted on **exactly one** surface at a time — the hidden home
+board stays mounted behind the detail view, so mounting it in both places gives each
+copy a document-level click-outside handler that closes the other on any click.
+
+```text
+useTaskEditor
+  editingTaskId          -> which backlog task is being edited (data)
+  isEditTaskDialogOpen   -> inline editor is expanded into the create/edit dialog
+App
+  inlineEditorTaskId = isEditTaskDialogOpen ? null : editingTaskId
+  home board   owns editor when !selectedCard
+  detail panel owns editor when  selectedCard
+TaskInlineCreateCard (mode="edit")
+  click outside every [data-kanban-inline-task-editor] -> save (onCreate)
+  "Edit in dialog" -> onExpandToModal -> TaskCreateDialog variant="edit"
+```
+
 ## Configuration & persistence
 
 - Kanban runtime config: selected agent, shortcuts, prompt templates, project list,
