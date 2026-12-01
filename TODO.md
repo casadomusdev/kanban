@@ -1,31 +1,41 @@
-# TODO — Action row fill + editable action prompts
+# TODO — Large-project performance (450+ Done tasks)
 
-## Phase 1 — Runtime config + contract
-- [x] `projectMemoryPromptTemplate` / `clineRulesPromptTemplate` (+ defaults) in `runtime-config.ts`
-- [x] api-contract response/save schemas + `agent-registry.ts` response
-- [x] Update `test/runtime/config/runtime-config.test.ts` save() call sites + add persistence test
+## Phase 1 — Runtime: stop repeating full-board work
+- [x] `src/state/workspace-state.ts`: file-identity cache for board/sessions/meta reads
+- [x] `src/state/workspace-state.ts`: cached `detectGitRepositoryInfo` + repo path + invalidation
+- [x] `src/server/workspace-registry.ts`: TTL cache for the `hasGitRepository` probe
+- [x] `src/server/runtime-state-hub.ts`: skip unchanged `projects_updated` broadcasts
+- [x] `src/server/runtime-state-hub.ts`: skip unchanged `workspace_state_updated` broadcasts
 
-## Phase 2 — Web UI prompt plumbing
-- [x] Shared `prompts/prompt-template.ts` helpers + refactor git builder
-- [x] Knowledge prompt builder takes templates + `{{repo_path}}` / `{{memory_path}}`
-- [x] Thread templates: card-detail-view -> panels -> action row
+## Phase 2 — Browser: stop the render storm
+- [x] `task-prompt.ts`: bound the measurement window in `clampTextWithInlineSuffix`
+- [x] `board-card.tsx`: memoize + stable `onCardSelect` / `onEditTask` props
+- [x] `board-column.tsx` / `column-context-panel.tsx`: stable handlers, collapsed = unmounted
+- [x] `use-incremental-card-list.ts` + "Show N more" for very large columns
+- [x] `kanban-board.tsx`: memoized `canLinkTasks` so dependency props stay stable
 
-## Phase 3 — Settings UI
-- [x] Rename "Git Prompts" -> "Action Prompts" (nav id, label, icon, copy)
-- [x] 4 variants in the dropdown with per-variant placeholder + variables
-- [x] Draft state, reset-to-default, unsaved detection, save payload
-- [x] `use-runtime-config.ts` / `runtime-config-query.ts` save types
+## Phase 3 — Responsiveness & lazy refresh
+- [x] `use-workspace-sync.ts`: hydrate under `startTransition`
+- [x] `use-project-navigation.ts`: `handleCancelProjectSwitch`
+- [x] `project-switching-overlay.tsx`: spinner + project name + Cancel
 
-## Phase 4 — Flex row
-- [x] Buttons grow to fill the row with equal leftover space
-
-## Phase 5 — Validation + docs
-- [x] Update config fixtures in web/runtime tests
-- [x] `npm run typecheck`, `npm run web:typecheck`, biome
-- [x] STRUCTURE.md / AGENTS.md / README notes
+## Phase 4 — Docs + validation
+- [x] Update `STRUCTURE.md` (new files) and `AGENTS.md` (perf invariants)
+- [x] `npm run typecheck`, `npm run web:typecheck`, biome on changed files
 - [ ] Run `npm run test:fast` + `npm run web:test` (needs user go-ahead)
+- [ ] Measure the reported projects again (done-count, switch time, click time)
 
 ## Future improvements
+- [ ] Virtualize the Done column instead of incrementally mounting it
+- [ ] Push per-project task counts as a small dedicated stream frame instead of rebuilding
+      the whole `projects` array
+- [ ] Move `detectGitRepositoryInfo` fully async (`spawn`) so it never blocks the loop
+- [ ] Instrument render timings behind a debug flag (cards mounted, ms per render)
+- [ ] Split `App.tsx` (1200+ lines) and `board-card.tsx` into smaller modules
+- [ ] Split `cline-agent-chat-panel.tsx` (~450 lines) into layout + composer wiring pieces
+- [ ] Add unit/integration tests for the memory pipeline (mock `runCompletion`)
+- [ ] Extract the shared task settings cluster out of `task-create-dialog.tsx` and
+      `task-inline-create-card.tsx` into one reusable component
 - [ ] Let users reorder / hide action-row buttons
 - [ ] Per-project (not just global) action prompt overrides
 

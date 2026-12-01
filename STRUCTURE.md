@@ -91,6 +91,22 @@ Key invariants:
 - `cline-context-overflow-compaction.ts` is only the reactive fallback for providers that
   still reject a request, and it owns the user-facing overflow copy.
 
+### Workspace state caching
+
+`board.json`, `sessions.json` and `meta.json` are read on every websocket snapshot, every
+project-count rebuild and every save, and each read validates a potentially huge board
+through zod. `src/state/workspace-state.ts` caches the parsed values keyed by file
+identity (inode + mtime + size), invalidates on every write and on workspace removal, and treats
+the returned objects as immutable.
+
+The git probes used while resolving a workspace are cached too: the repository info TTL
+cache (`invalidateGitRepositoryInfo`) and the resolved repo path cache. `spawnSync` git
+calls on the hot path were a fixed cost per user action.
+
+Broadcasts are deduped before they reach clients: `projects_updated` by a task-count
+signature and `workspace_state_updated` by workspace revision plus git state, so checkpoint churn cannot
+re-send a full board that did not change.
+
 ### Project memory
 
 Per-project memory is stored **inside the repo** at `<repoRoot>/.kanban/`. Only distilled
@@ -176,6 +192,40 @@ Key invariants:
   caps retention; unobserved threads fall back to on-demand history loads.
 - `task-chat-messages.ts` is the single equality/upsert/merge implementation shared by
   the store and the chat session hook.
+
+### Large boards (performance-sensitive)
+
+```text
+session summary flush / state save / websocket connect
+   -> workspace-registry.buildProjectsPayload / buildWorkspaceStateSnapshot
+   -> state/workspace-state    (file-identity cache for board.json / sessions.json / meta.json)
+                               (TTL cache for detectGitRepositoryInfo + resolved repo path)
+   -> runtime-state-hub        (dedupe projects_updated by payload signature)
+                               (dedupe workspace_state_updated by revision + git signature)
+
+App render
+   -> hooks/use-workspace-sync  (board hydration runs inside startTransition)
+   -> components/kanban-board   (stable canLinkTasks / onCardSelect)
+   -> components/board-column   (hooks/use-incremental-card-list, >150 cards render 120 first)
+   -> components/board-card     (memo; resolves backlog-edit vs detail-open internally)
+   -> detail ColumnContextPanel (collapsed sections are unmounted, not display:none)
+```
+
+Key invariants:
+
+- Persisted workspace files are read on every snapshot, count rebuild and save, so parsed
+  values are cached and keyed by file identity (inode + mtime + size). Cached values are shared:
+  treat anything returned by `src/state/workspace-state.ts` as immutable and copy before
+  mutating.
+- `detectGitRepositoryInfo` and `resolveWorkspacePath` shell out to git with `spawnSync`.
+  They are cached (TTL) and must be invalidated through `invalidateGitRepositoryInfo`
+  after branch changes (see `workspace-api` checkout).
+- `BoardCard` is memoized, so every prop it receives must stay referentially stable:
+  resolve per-card decisions inside the card and pass shared `useCallback` handlers.
+- `ColumnContextPanel` must only mount the sections that are open — mounting the Done
+  column's hundreds of cards behind `display:none` is what made opening a task slow.
+- Text measurement in `task-prompt.ts` is capped to a window sized by the visible line
+  budget; never measure a whole prompt per card.
 
 ### Inline task editor
 
