@@ -4,6 +4,7 @@ import { Command, Maximize2, MessageSquare, Minimize2, X } from "lucide-react";
 import type { MutableRefObject, ReactElement } from "react";
 import { useMemo } from "react";
 
+import type { TaskKnowledgePromptTemplates } from "@/agent-actions/task-knowledge-prompts";
 import { TaskActionRow } from "@/components/detail-panels/task-action-row";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -31,6 +32,8 @@ export interface AgentTerminalPanelProps {
 	isOpenPrLoading?: boolean;
 	/** Main repo root, used by the action row to build knowledge prompts. */
 	projectRepoPath?: string | null;
+	/** Editable action prompt templates from the runtime config. */
+	actionPromptTemplates?: TaskKnowledgePromptTemplates | null;
 	/** Transport for action-row prompts; typing into the terminal session. */
 	onSendPrompt?: (prompt: string) => Promise<boolean>;
 	onMoveToTrash?: () => void;
@@ -107,6 +110,7 @@ function AgentTerminalPanelLayout({
 	isCommitLoading = false,
 	isOpenPrLoading = false,
 	projectRepoPath = null,
+	actionPromptTemplates = null,
 	onSendPrompt,
 	onMoveToTrash,
 	isMoveToTrashLoading = false,
@@ -275,6 +279,7 @@ function AgentTerminalPanelLayout({
 				<div style={{ paddingTop: 4 }}>
 					<TaskActionRow
 						projectRepoPath={projectRepoPath}
+						promptTemplates={actionPromptTemplates}
 						onCommit={onCommit}
 						onOpenPr={onOpenPr}
 						isCommitLoading={isCommitLoading}

@@ -187,11 +187,16 @@ card-detail-view  (showActionRow = in_progress | review, projectRepoPath = main 
    ├─ ClineAgentChatPanel -> onSendPrompt = composer send (forces act mode)
    └─ AgentTerminalPanel  -> onSendPrompt = onSendTaskPrompt (types into the session)
 
-TaskActionRow
+TaskActionRow  (buttons are flex-grow items -> the row is always fully occupied)
    ├─ Commit / Open PR      -> onCommit / onOpenPr (useGitActions -> chat or terminal)
    ├─ Create Project Memory -> buildTaskKnowledgePrompt("project_memory")
    ├─ Add to .clinerules    -> buildTaskKnowledgePrompt("cline_rules")
-   └─ Move Card To Done     -> pinned right with ml-auto
+   └─ Move Card To Done     -> last item, always at the right edge
+
+Settings -> Action Prompts (runtime config)
+   commitPromptTemplate / openPrPromptTemplate            ({{base_ref}})
+   projectMemoryPromptTemplate                            ({{repo_path}}, {{memory_path}})
+   clineRulesPromptTemplate                               (no variables)
 ```
 
 Key invariants:
@@ -201,13 +206,19 @@ Key invariants:
   commit/PR may have been produced from the CLI.
 - Commit/PR prompts are never column-gated: `useGitActions` sends them from any column.
 - Knowledge prompts always run in `act` mode so memory/rules get written.
+- All four prompt templates are editable in Settings -> Action Prompts. Defaults live in
+  `src/config/runtime-config.ts`, reach the web UI via `*PromptTemplateDefault`, and the
+  `{{token}}` variables are declared next to each builder.
+- `web-ui/src/prompts/action-prompt-template.ts` owns the shared resolve/interpolate
+  helpers so Git and knowledge prompts cannot drift apart.
 - The project-memory prompt needs the **main repo root** (`projectRepoPath`), because
   `<repo>/.kanban/memory.md` is not inside the task worktree; the `.clinerules` prompt
   targets the task worktree instead so the learning can be committed with the task.
 
 ## Configuration & persistence
 
-- Kanban runtime config: selected agent, shortcuts, prompt templates, project list,
+- Kanban runtime config: selected agent, shortcuts, action prompt templates (commit, PR,
+  project memory, .clinerules), project list,
   context compaction settings (auto-compact, aggressiveness, strategy, window override).
 - Workspace state/project config: per-project board/UI state.
 - Cline provider settings, keys, OAuth tokens: SDK-backed provider store.

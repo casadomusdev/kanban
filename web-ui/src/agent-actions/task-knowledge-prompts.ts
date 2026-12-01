@@ -1,6 +1,12 @@
 // Prompt builders for the "capture what we learned" action-row buttons.
 // These prompts are sent into the task's agent session exactly like the commit
-// and PR prompts, so the agent itself decides what is worth keeping.
+// and PR prompts, so the agent itself decides what is worth keeping. The
+// templates are editable in Settings -> Action Prompts.
+import {
+	interpolateActionPromptTemplate,
+	type PromptTemplateVariable,
+	resolveActionPromptTemplate,
+} from "@/prompts/action-prompt-template";
 
 export type TaskKnowledgeAction = "project_memory" | "cline_rules";
 
@@ -9,13 +15,42 @@ export const TASK_KNOWLEDGE_ACTION_LABELS: Record<TaskKnowledgeAction, string> =
 	cline_rules: "Add to .clinerules",
 };
 
+const MEMORY_RELATIVE_PATH = ".kanban/memory.md";
+
+const REPO_PATH_VARIABLE: PromptTemplateVariable = {
+	key: "repo_path",
+	token: "{{repo_path}}",
+	description: "the main repository root (outside this task's worktree)",
+};
+
+const MEMORY_PATH_VARIABLE: PromptTemplateVariable = {
+	key: "memory_path",
+	token: "{{memory_path}}",
+	description: `the absolute path to the project memory file (${MEMORY_RELATIVE_PATH})`,
+};
+
+export const TASK_KNOWLEDGE_PROMPT_VARIABLES: Record<TaskKnowledgeAction, readonly PromptTemplateVariable[]> = {
+	project_memory: [REPO_PATH_VARIABLE, MEMORY_PATH_VARIABLE],
+	cline_rules: [],
+};
+
+// Used only when the runtime does not provide its own default template.
+const FALLBACK_PROJECT_MEMORY_PROMPT = "Update the project memory with the durable knowledge from this task.";
+const FALLBACK_CLINE_RULES_PROMPT = "Capture the most reusable lesson from this task as Cline rules.";
+
+export interface TaskKnowledgePromptTemplates {
+	projectMemoryPromptTemplate?: string | null;
+	clineRulesPromptTemplate?: string | null;
+	projectMemoryPromptTemplateDefault?: string | null;
+	clineRulesPromptTemplateDefault?: string | null;
+}
+
 interface BuildTaskKnowledgePromptInput {
 	action: TaskKnowledgeAction;
 	/** Main repo root (not the task worktree). Null when the workspace path is unknown. */
 	repoPath?: string | null;
+	templates?: TaskKnowledgePromptTemplates | null;
 }
-
-const MEMORY_RELATIVE_PATH = ".kanban/memory.md";
 
 function resolveRepoRootHint(repoPath?: string | null): string {
 	const trimmed = repoPath?.trim();
@@ -25,42 +60,22 @@ function resolveRepoRootHint(repoPath?: string | null): string {
 	return "(unknown - resolve it with `git worktree list --porcelain` and use the checkout of the base branch)";
 }
 
-export function buildTaskKnowledgePrompt({ action, repoPath }: BuildTaskKnowledgePromptInput): string {
+export function buildTaskKnowledgePrompt({ action, repoPath, templates }: BuildTaskKnowledgePromptInput): string {
 	const repoRoot = resolveRepoRootHint(repoPath);
 	if (action === "project_memory") {
-		return [
-			"Update the project memory with the durable knowledge from this task.",
-			"",
-			`- Repository root (main checkout, not this task worktree): ${repoRoot}`,
-			`- Memory file: ${repoRoot}/${MEMORY_RELATIVE_PATH}`,
-			"",
-			"Rules:",
-			"- Keep only knowledge that helps future tasks in this repository: architecture, conventions, commands, gotchas, decisions, important file locations, and user preferences.",
-			"- Skip anything task-specific, obvious from the code, or already captured in the existing memory.",
-			"- Never include secrets, tokens, or raw transcripts. Keep bullets short.",
-			"- Merge into the existing content: add new bullets, refine stale ones, and do not rewrite unrelated entries.",
-			"",
-			"Steps:",
-			"1. Review what this task changed, discovered, and got wrong.",
-			`2. Add 1-5 concise bullets to ${MEMORY_RELATIVE_PATH} under a fitting heading (create the file if it does not exist).`,
-			"3. Report exactly what you added and where.",
-		].join("\n");
+		const template = resolveActionPromptTemplate({
+			customTemplate: templates?.projectMemoryPromptTemplate,
+			defaultTemplate: templates?.projectMemoryPromptTemplateDefault,
+			fallbackTemplate: FALLBACK_PROJECT_MEMORY_PROMPT,
+		});
+		return interpolateActionPromptTemplate(template, {
+			[REPO_PATH_VARIABLE.key]: repoRoot,
+			[MEMORY_PATH_VARIABLE.key]: `${repoRoot}/${MEMORY_RELATIVE_PATH}`,
+		});
 	}
-	return [
-		"Capture the most reusable lesson from this task as Cline rules, so future agents avoid repeating the same mistake.",
-		"",
-		"- Write them inside this task worktree (your working directory), in `.clinerules` at its root.",
-		"- `.clinerules` may be a file or a directory: append to the most relevant existing markdown file, or create a focused file such as `.clinerules/<topic>.md`.",
-		"",
-		"Rules:",
-		"- The entry must be procedural and reusable: a how-to, an exact command sequence, a file to check first, or a pitfall to avoid.",
-		"- Skip anything already covered by existing rules, docs, or obvious project structure.",
-		"- Short imperative bullets with exact paths and commands. No task narrative, no secrets.",
-		"- Keep the change minimal and focused on one lesson.",
-		"",
-		"Steps:",
-		"1. Pick the single most valuable lesson from this task - something that required reading many files, a command that failed first, or a correction you received.",
-		"2. Add it to the rules (create `.clinerules/<topic>.md` when nothing fits).",
-		"3. Report which file you changed and the rule you added.",
-	].join("\n");
+	return resolveActionPromptTemplate({
+		customTemplate: templates?.clineRulesPromptTemplate,
+		defaultTemplate: templates?.clineRulesPromptTemplateDefault,
+		fallbackTemplate: FALLBACK_CLINE_RULES_PROMPT,
+	});
 }

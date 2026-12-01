@@ -3,12 +3,17 @@
 // hook works for the native Cline chat and for CLI agent terminals.
 import { useCallback, useState } from "react";
 
-import { buildTaskKnowledgePrompt, type TaskKnowledgeAction } from "@/agent-actions/task-knowledge-prompts";
+import {
+	buildTaskKnowledgePrompt,
+	type TaskKnowledgeAction,
+	type TaskKnowledgePromptTemplates,
+} from "@/agent-actions/task-knowledge-prompts";
 
 export type TaskKnowledgePromptTransport = (prompt: string) => Promise<boolean>;
 
 interface UseTaskKnowledgeActionInput {
 	repoPath?: string | null;
+	templates?: TaskKnowledgePromptTemplates | null;
 	sendPrompt?: TaskKnowledgePromptTransport;
 }
 
@@ -21,6 +26,7 @@ interface UseTaskKnowledgeActionResult {
 
 export function useTaskKnowledgeAction({
 	repoPath = null,
+	templates = null,
 	sendPrompt,
 }: UseTaskKnowledgeActionInput): UseTaskKnowledgeActionResult {
 	const [pendingAction, setPendingAction] = useState<TaskKnowledgeAction | null>(null);
@@ -33,13 +39,13 @@ export function useTaskKnowledgeAction({
 				return;
 			}
 			setPendingAction(action);
-			void sendPrompt(buildTaskKnowledgePrompt({ action, repoPath }))
+			void sendPrompt(buildTaskKnowledgePrompt({ action, repoPath, templates }))
 				.catch(() => false)
 				.finally(() => {
 					setPendingAction(null);
 				});
 		},
-		[pendingAction, repoPath, sendPrompt],
+		[pendingAction, repoPath, sendPrompt, templates],
 	);
 
 	return {

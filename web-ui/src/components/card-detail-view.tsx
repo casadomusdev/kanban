@@ -3,6 +3,7 @@ import { Files, GitCompareArrows, MessageSquare, PanelRightOpen } from "lucide-r
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import type { TaskKnowledgePromptTemplates } from "@/agent-actions/task-knowledge-prompts";
 import { AgentTerminalPanel } from "@/components/detail-panels/agent-terminal-panel";
 import { ChangesPane } from "@/components/detail-panels/changes-pane";
 import { ClineAgentChatPanel, type ClineAgentChatPanelHandle } from "@/components/detail-panels/cline-agent-chat-panel";
@@ -518,12 +519,25 @@ export function CardDetailView({
 
 	const showBottomTerminal = bottomTerminalOpen && !!bottomTerminalTaskId;
 
+	const actionPromptTemplates = useMemo<TaskKnowledgePromptTemplates | null>(() => {
+		if (!runtimeConfig) {
+			return null;
+		}
+		return {
+			projectMemoryPromptTemplate: runtimeConfig.projectMemoryPromptTemplate,
+			clineRulesPromptTemplate: runtimeConfig.clineRulesPromptTemplate,
+			projectMemoryPromptTemplateDefault: runtimeConfig.projectMemoryPromptTemplateDefault,
+			clineRulesPromptTemplateDefault: runtimeConfig.clineRulesPromptTemplateDefault,
+		};
+	}, [runtimeConfig]);
+
 	const agentChatPanel = showClineAgentChatPanel ? (
 		<ClineAgentChatPanel
 			ref={clineAgentChatPanelRef}
 			taskId={selection.card.id}
 			summary={sessionSummary}
 			projectRepoPath={workspacePath ?? null}
+			actionPromptTemplates={actionPromptTemplates}
 			defaultMode="act"
 			showComposerModeToggle={false}
 			workspaceId={currentProjectId}
@@ -568,6 +582,7 @@ export function CardDetailView({
 			showSessionToolbar={false}
 			autoFocus
 			projectRepoPath={workspacePath ?? null}
+			actionPromptTemplates={actionPromptTemplates}
 			onSendPrompt={handleSendAgentPrompt}
 			showActionRow={showActionRow}
 			onMoveToTrash={onMoveToTrash}

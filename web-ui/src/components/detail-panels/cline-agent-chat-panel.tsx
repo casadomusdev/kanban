@@ -13,6 +13,7 @@ import React, {
 	useState,
 } from "react";
 
+import type { TaskKnowledgePromptTemplates } from "@/agent-actions/task-knowledge-prompts";
 import { ClineChatComposer } from "@/components/detail-panels/cline-chat-composer";
 import { ClineChatMessageList } from "@/components/detail-panels/cline-chat-message-list";
 import {
@@ -63,6 +64,8 @@ export interface ClineAgentChatPanelProps {
 	summary: RuntimeTaskSessionSummary | null;
 	/** Main repo root, used by the action row to build knowledge prompts. */
 	projectRepoPath?: string | null;
+	/** Editable action prompt templates from the runtime config. */
+	actionPromptTemplates?: TaskKnowledgePromptTemplates | null;
 	defaultMode?: RuntimeTaskSessionMode;
 	composerPlaceholder?: string;
 	showComposerModeToggle?: boolean;
@@ -103,6 +106,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 			taskId,
 			summary,
 			projectRepoPath = null,
+			actionPromptTemplates = null,
 			defaultMode = "act",
 			composerPlaceholder = "Ask Cline to add, edit, start, or link tasks",
 			showComposerModeToggle = true,
@@ -438,6 +442,7 @@ export const ClineAgentChatPanel = React.forwardRef<ClineAgentChatPanelHandle, C
 				{shouldShowActionRow ? (
 					<TaskActionRow
 						projectRepoPath={projectRepoPath}
+						promptTemplates={actionPromptTemplates}
 						onCommit={onCommit}
 						onOpenPr={onOpenPr}
 						isCommitLoading={isCommitLoading}

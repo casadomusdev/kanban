@@ -967,8 +967,12 @@ export const runtimeConfigResponseSchema = z.object({
 	clineProviderSettings: runtimeClineProviderSettingsSchema,
 	commitPromptTemplate: z.string(),
 	openPrPromptTemplate: z.string(),
+	projectMemoryPromptTemplate: z.string(),
+	clineRulesPromptTemplate: z.string(),
 	commitPromptTemplateDefault: z.string(),
 	openPrPromptTemplateDefault: z.string(),
+	projectMemoryPromptTemplateDefault: z.string(),
+	clineRulesPromptTemplateDefault: z.string(),
 });
 export type RuntimeConfigResponse = z.infer<typeof runtimeConfigResponseSchema>;
 
@@ -984,6 +988,8 @@ export const runtimeConfigSaveRequestSchema = z.object({
 	compactionStrategy: runtimeCompactionStrategySchema.nullable().optional(),
 	commitPromptTemplate: z.string().optional(),
 	openPrPromptTemplate: z.string().optional(),
+	projectMemoryPromptTemplate: z.string().optional(),
+	clineRulesPromptTemplate: z.string().optional(),
 });
 export type RuntimeConfigSaveRequest = z.infer<typeof runtimeConfigSaveRequestSchema>;
 

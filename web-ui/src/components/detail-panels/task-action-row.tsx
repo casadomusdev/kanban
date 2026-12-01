@@ -1,17 +1,29 @@
 // Shared action row rendered under the agent composer.
 // Every action stays visible at all times; actions are only disabled when their
-// handler is unavailable or the action is already in flight.
+// handler is unavailable or the action is already in flight. Each button is a
+// flex-grow item, so the buttons divide the row's leftover width equally and the
+// row is always fully occupied.
 import type { ReactElement, ReactNode } from "react";
 
-import { TASK_KNOWLEDGE_ACTION_LABELS, type TaskKnowledgeAction } from "@/agent-actions/task-knowledge-prompts";
+import {
+	TASK_KNOWLEDGE_ACTION_LABELS,
+	type TaskKnowledgeAction,
+	type TaskKnowledgePromptTemplates,
+} from "@/agent-actions/task-knowledge-prompts";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip } from "@/components/ui/tooltip";
 import { type TaskKnowledgePromptTransport, useTaskKnowledgeAction } from "@/hooks/use-task-knowledge-action";
 
+// Equal grow + content basis: every button keeps its natural width and then claims
+// an equal share of the remaining space.
+const TASK_ACTION_ROW_ITEM_CLASS = "flex grow basis-auto";
+
 export interface TaskActionRowProps {
 	/** Main repo root; used to build the project-memory prompt path. */
 	projectRepoPath?: string | null;
+	/** Editable action prompt templates from the runtime config. */
+	promptTemplates?: TaskKnowledgePromptTemplates | null;
 	onCommit?: () => void;
 	onOpenPr?: () => void;
 	isCommitLoading?: boolean;
@@ -41,8 +53,15 @@ function ActionButton({
 }): ReactElement {
 	return (
 		<Tooltip content={tooltip}>
-			<span className="inline-flex">
-				<Button variant={variant} size="sm" onClick={onClick} disabled={disabled}>
+			<span className={`${TASK_ACTION_ROW_ITEM_CLASS} min-w-0`}>
+				<Button
+					variant={variant}
+					size="sm"
+					fill
+					onClick={onClick}
+					disabled={disabled}
+					className="whitespace-nowrap"
+				>
 					{isLoading ? <Spinner size={12} /> : label}
 				</Button>
 			</span>
@@ -52,6 +71,7 @@ function ActionButton({
 
 export function TaskActionRow({
 	projectRepoPath = null,
+	promptTemplates = null,
 	onCommit,
 	onOpenPr,
 	isCommitLoading = false,
@@ -62,7 +82,11 @@ export function TaskActionRow({
 	onCancelAutomaticAction,
 	cancelAutomaticActionLabel,
 }: TaskActionRowProps): ReactElement {
-	const knowledgeAction = useTaskKnowledgeAction({ repoPath: projectRepoPath, sendPrompt: onSendPrompt });
+	const knowledgeAction = useTaskKnowledgeAction({
+		repoPath: projectRepoPath,
+		templates: promptTemplates,
+		sendPrompt: onSendPrompt,
+	});
 	const isGitActionLoading = isCommitLoading || isOpenPrLoading;
 	const showCancelAutomaticAction = Boolean(cancelAutomaticActionLabel && onCancelAutomaticAction);
 
@@ -80,7 +104,7 @@ export function TaskActionRow({
 	);
 
 	return (
-		<div className="flex min-w-0 flex-wrap items-center gap-2 px-2 pb-3">
+		<div className="flex min-w-0 flex-wrap items-stretch gap-2 px-2 pb-3">
 			<ActionButton
 				label="Commit"
 				tooltip="Send the commit prompt to this task's agent. Use it any time, including after committing from the CLI."
@@ -103,20 +127,20 @@ export function TaskActionRow({
 			)}
 			{knowledgeButton("cline_rules", "Ask the agent to capture a reusable lesson from this task in .clinerules")}
 			{showCancelAutomaticAction ? (
-				<Button variant="default" size="sm" onClick={onCancelAutomaticAction}>
-					{cancelAutomaticActionLabel}
-				</Button>
+				<span className={`${TASK_ACTION_ROW_ITEM_CLASS} min-w-0`}>
+					<Button variant="default" size="sm" fill onClick={onCancelAutomaticAction} className="whitespace-nowrap">
+						{cancelAutomaticActionLabel}
+					</Button>
+				</span>
 			) : null}
-			<div className="ml-auto flex">
-				<ActionButton
-					label="Move Card To Done"
-					tooltip="Move this card to Done and clean up its worktree."
-					variant="danger"
-					onClick={onMoveToTrash}
-					disabled={!onMoveToTrash || isMoveToTrashLoading}
-					isLoading={isMoveToTrashLoading}
-				/>
-			</div>
+			<ActionButton
+				label="Move Card To Done"
+				tooltip="Move this card to Done and clean up its worktree."
+				variant="danger"
+				onClick={onMoveToTrash}
+				disabled={!onMoveToTrash || isMoveToTrashLoading}
+				isLoading={isMoveToTrashLoading}
+			/>
 		</div>
 	);
 }
