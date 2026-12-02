@@ -2,6 +2,36 @@
 
 Current track: none.
 
+## Shipped — a paused turn can no longer throw the card into Done
+
+- [x] Root cause: the SDK reports every run ending twice (agent `done`, then session `ended`), both
+      with `reason: "aborted"`. The first report consumed the cancel marker and went idle; the
+      second fell through to `state: "interrupted"`, which the board reads as "the session is gone"
+      and answers by moving the card to Done. `sendTaskSessionInput` also cleared the cancel marker
+      up front and only waited for an interrupt when the summary was `running`, so a reply typed
+      right after a Pause was dispatched into a session that was still aborting (the SDK drops those
+      prompts) and the late `aborted` event lost the turn entirely.
+- [x] `cline-event-adapter.ts` — all three `aborted` branches go through `resolveAbortedTurnPatch`
+      (a `running` summary settles to `idle`, anything else keeps its state so a credit-limit / error
+      warning survives), so an aborted turn is never `interrupted`; `emitTurnCanceled` keeps the
+      cancel marker so both halves of the burst count as a cancel, and a `run-failed` for a running
+      turn is still reported while a marker is around
+- [x] `cline-task-session-service.ts` — `settleTurnBeforeInput` waits out a pending Pause before
+      dispatching (and still interrupts a turn the agent owns); the cancel marker records the
+      turn-end count it aborted at and survives until the newer turn is live
+- [x] `cline-turn-settle.ts` — `turnEndCount` + `waitForSettle(taskId, sinceCount, ms)`, so a wait
+      whose turn already reported back resolves immediately instead of stalling for the timeout
+- [x] Tests: pause → send before the turn reports back, pause → both reports, aborted-not-interrupted
+      in all three terminal branches, already-settled fast path, new-turn failure with a marker
+- [x] `npm run typecheck`, `npm run test:fast` (786), biome clean
+
+Future improvements:
+- `stopTaskSession` / `abortTaskSession` still map to `interrupted`, which is also what the board
+  uses for "move the card to Done". That is fine for the deliberate paths, but a card that stops
+  because the runtime died has no state of its own yet.
+- The web-ui could show *why* a session went idle ("turn canceled") instead of just dropping the
+  progress indicator.
+
 ## Shipped — real provider errors in the chat composer
 
 - [x] `src/cline-sdk/cline-provider-error.ts` — `extractProviderErrorDetail` unwraps
