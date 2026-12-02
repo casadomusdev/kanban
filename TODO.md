@@ -1,6 +1,34 @@
 # TODO
 
-Current track: none. Completed tracks are kept below as a record.
+Current track: none.
+
+## Shipped — real provider errors in the chat composer
+
+- [x] `src/cline-sdk/cline-provider-error.ts` — `extractProviderErrorDetail` unwraps
+      `responseBody` / `data` / `cause` / `error.metadata.raw` (and bare `code`) down to one
+      readable line; `preferProviderErrorDetail` keeps Kanban's own lifecycle messages
+- [x] `cline-runtime-logger.ts` — `onError` observer, because the SDK logger is the only place
+      the untouched AI SDK error (with the provider body) still exists
+- [x] `cline-session-runtime.ts` — reduces the observed error to one line per task
+- [x] `cline-task-session-service.ts` — stashes it per task (dropped when the next turn starts),
+      prefers it for start/send failures and task events
+- [x] `cline-event-adapter.ts` — shared extractor for agent errors / tool results, detail
+      preference in the `error` and `run-failed` branches, including credit-limit,
+      context-overflow and retry-message decisions
+- [x] `web-ui/.../cline-chat-error-row.tsx` — one truncated line, click to expand, full text in
+      `title`; used by the composer warning, the attachment warning and the panel error row
+- [x] Tests: extractor, logger observer, adapter preference, runtime forwarding, overflow
+      detection inside a wrapper, and the UI row
+- [x] `npm run typecheck`, `npm run test:fast` (720), `npm run web:typecheck`,
+      `web-ui` vitest (583), biome clean
+
+Future improvements:
+- If `@clinebot/llms` ever exposes the raw provider error on the agent event, drop the logger
+  observer and read `agentEvent.error` directly.
+- The generic-wrapper list (`GENERIC_PROVIDER_ERROR_PATTERNS`) is a heuristic; extend it as new
+  wrapper phrasings show up rather than loosening `preferProviderErrorDetail`.
+
+Completed tracks are kept below as a record.
 
 ## Shipped — auto-generated memories are committed automatically
 

@@ -44,6 +44,10 @@ to import `@clinebot/*` directly. Everything else talks to:
 - `cline-message-repository.ts` — disposable in-memory chat cache backed by SDK
   persistence; LRU-bounds hydrated tasks and trims idle entries
 - `cline-event-adapter.ts` + `cline-session-state.ts` — event → state mutations
+- `cline-provider-error.ts` — unwraps provider error payloads (`responseBody`, `metadata.raw`,
+  `cause`) down to the one readable message shown in the composer
+- `cline-runtime-logger.ts` — SDK log sink; its `onError` observer is the only place the raw
+  provider error object is still intact
 - `cline-turn-settle.ts` — tracks whether an interrupted turn actually stopped
 - `cline-compaction-settings.ts` — aggressiveness presets → SDK `CoreCompactionConfig`
 - `cline-compaction-resolver.ts` — runtime config + catalog context window → compaction config
