@@ -2,6 +2,25 @@
 
 Current track: none. Completed tracks are kept below as a record.
 
+## Shipped — task cost survives a restored session
+
+- [x] Root cause: the SDK's `usage` totals are per runtime process (`usageBySession` starts at
+      zero when a persisted session resumes), and rebuild chains (`startTaskSession` on restore
+      from Done, `rebindPersistedTaskSession` after a restart, `/clear`) created a summary with
+      `usage: null` — so the card's cost pill vanished
+- [x] `src/cline-sdk/task-spend-carry.ts` — pure carry: previous carry + previous run cost, with
+      the SDK's persisted `metadata.totalCost` as the cold-start fallback; auto-continue counters
+      ride along instead of resetting
+- [x] `RuntimeTaskSessionSummary.carriedCostUsd` (optional, nullable) — persisted through
+      `sessions.json`, so the figure survives a restart
+- [x] Applied at all three entry-replacement points; `runtime-api.startTaskSession` passes the
+      last known summary (from the sessions.json-hydrated terminal manager) for cold starts
+- [x] `resolveTaskCost` sums carried + run + auto-continue; card tooltip gains an `Earlier runs:`
+      line only when there is carried spend
+- [x] Tests: `test/runtime/cline-sdk/task-spend-carry.test.ts`, three restore cases in
+      `cline-task-session-service.test.ts`, `task-cost.test.ts`; 710 runtime + 40 integration +
+      581 web tests green, both typechecks and biome clean
+
 ## Shipped — cost pill in the card corner, pill outline in the composer
 
 - [x] `components/shared/cost-pill.tsx` — one outlined cost readout (`border-border`,

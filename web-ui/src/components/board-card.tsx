@@ -460,17 +460,22 @@ export const BoardCard = memo(function BoardCard({
 	// is priced, so an unpriced task never renders a confident `$0.00`.
 	const autoContinueCount = sessionSummary?.autoContinueCount ?? 0;
 	const taskCost = resolveTaskCost({
+		// Spend from runs before the session was replaced (restore from Done, runtime restart).
+		carriedCostUsd: sessionSummary?.carriedCostUsd ?? null,
 		agentCostUsd: sessionSummary?.usage?.totalCostUsd ?? null,
 		auxiliaryCostUsd: sessionSummary?.autoContinueCostUsd ?? null,
 	});
 	const taskTotalCostLabel = formatCostUsd(taskCost.totalCostUsd);
 	const taskCostTooltip = [
+		taskCost.carriedCostUsd ? `Earlier runs: ${formatCostUsdDetailed(taskCost.carriedCostUsd)}` : null,
 		`Agent: ${formatCostUsdDetailed(taskCost.agentCostUsd)}`,
 		taskCost.auxiliaryCostUsd
 			? `Auto-continue: ${formatCostUsdDetailed(taskCost.auxiliaryCostUsd)}`
 			: "Auto-continue: none",
 		`Task total: ${formatCostUsdDetailed(taskCost.totalCostUsd)}`,
-	].join("\n");
+	]
+		.filter((line): line is string => line !== null)
+		.join("\n");
 	const cancelAutomaticActionLabel =
 		!isTrashCard && card.autoReviewEnabled ? getTaskAutoReviewCancelButtonLabel(card.autoReviewMode) : null;
 	const agentOverrideLabel = useMemo(

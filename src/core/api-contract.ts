@@ -360,6 +360,13 @@ export const runtimeTaskSessionSummarySchema = z.object({
 	/** Cumulative token and cost totals for the session; from SDK usage events. */
 	usage: runtimeTaskSessionUsageSchema.nullable().optional(),
 	/**
+	 * Spend this task already incurred before the current session run. The SDK's `usage` totals
+	 * only describe the run in the current runtime process, so replacing a summary (restore from
+	 * Done, rebinding a persisted session after a restart, `/clear`) carries the earlier figure
+	 * here instead of dropping it. Task spend is carried + `usage.totalCostUsd` + auto-continue.
+	 */
+	carriedCostUsd: z.number().nonnegative().nullable().optional(),
+	/**
 	 * Automatic nudges Kanban has sent for this task. Lives on the summary (not the card) because
 	 * every surface — composer, detail view, board card — already receives the summary, and the
 	 * runtime is what records a nudge. Optional so previously persisted summaries stay valid.

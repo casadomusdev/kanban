@@ -48,6 +48,7 @@ to import `@clinebot/*` directly. Everything else talks to:
 - `cline-compaction-settings.ts` — aggressiveness presets → SDK `CoreCompactionConfig`
 - `cline-compaction-resolver.ts` — runtime config + catalog context window → compaction config
 - `cline-task-session-service.ts` — task-oriented facade used by `runtime-api.ts`
+- `task-spend-carry.ts` — keeps a task's already-incurred spend when its summary is rebuilt
 
 ### Shutdown
 
@@ -296,10 +297,10 @@ SDK usage agent event (per-call deltas + cumulative totals)
                               usage           <- totalInputTokens / totalOutputTokens /
                                                  totalCacheReadTokens / totalCacheWriteTokens /
                                                  totalCost
-   -> task session summary    (RuntimeTaskSessionUsage + autoContinueCostUsd / autoContinueCount)
+   -> task session summary    (usage + carriedCostUsd + autoContinueCostUsd / autoContinueCount)
    -> ClineChatComposer       ClineContextUsageMeter  (context window bar)
                               ClineChatCostIndicator  (running $ cost, left of Send)
-   -> BoardCard               task cost pill          (agent + auto-continue, bottom-right corner)
+   -> BoardCard               task cost pill          (carried + run + auto-continue, corner)
 ```
 
 Key invariants:
@@ -310,6 +311,11 @@ Key invariants:
   **session running totals**. Do not mix them up when touching `buildUsageSummaryPatch`.
 - Shared display formatting lives in `web-ui/src/utils/format-usage.ts`
   (`formatTokenCount`, `formatCostUsd`, `formatCostUsdDetailed`).
+- `usage.*` only covers the run in the current runtime process — the SDK's accumulator starts at
+  zero when a persisted session is resumed. A rebuilt summary therefore carries the earlier spend
+  as `carriedCostUsd` (`src/cline-sdk/task-spend-carry.ts`), which `utils/task-cost.ts` adds on
+  top: task total = carried + this run's `usage` + auto-continue. Without the carry, restoring a
+  task from Done made its cost readout drop to nothing (and later show only the new run).
 - Both cost readouts are the same outlined pill (`components/shared/cost-pill.tsx`), so a spend
   figure looks identical in the composer and on the card. On a card the pill is absolutely
   positioned in the bottom-right corner of the card body, deliberately hovering over whatever
