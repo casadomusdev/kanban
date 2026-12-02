@@ -1480,10 +1480,21 @@ export const runtimeProjectMemoryPromptsSaveRequestSchema = z.object({
 });
 export type RuntimeProjectMemoryPromptsSaveRequest = z.infer<typeof runtimeProjectMemoryPromptsSaveRequestSchema>;
 
+export const runtimeProjectMemoryCommitSchema = z.object({
+	committed: z.boolean(),
+	commit: z.string().nullable(),
+	skipReason: z
+		.enum(["not_a_git_repository", "git_operation_in_progress", "memory_ignored_by_git", "no_memory_changes"])
+		.nullable(),
+	error: z.string().nullable(),
+});
+export type RuntimeProjectMemoryCommit = z.infer<typeof runtimeProjectMemoryCommitSchema>;
+
 export const runtimeProjectMemoryJobResponseSchema = z.object({
 	ok: z.boolean(),
 	processed: z.number().int().nonnegative(),
 	error: z.string().optional(),
+	commit: runtimeProjectMemoryCommitSchema.optional(),
 });
 export type RuntimeProjectMemoryJobResponse = z.infer<typeof runtimeProjectMemoryJobResponseSchema>;
 

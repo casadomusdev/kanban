@@ -49,7 +49,8 @@ export function ProjectMemorySection({ workspaceId, enabled }: ProjectMemorySect
 
 			<p className="text-text-secondary text-[13px] m-0">
 				Memories live in <code className="font-mono">.kanban/memory.md</code> inside the repo. Raw history is
-				archived locally and consolidated into memories with the default model.
+				archived locally and consolidated into memories with the default model, and each automatic update is
+				committed for you so it travels with the project.
 			</p>
 
 			{settings ? (

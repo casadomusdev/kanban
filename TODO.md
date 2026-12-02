@@ -2,6 +2,30 @@
 
 Current track: none. Completed tracks are kept below as a record.
 
+## Shipped — auto-generated memories are committed automatically
+
+- [x] `src/memory/project-memory-commit.ts` — `commitProjectMemory(repoRoot)` commits only
+      `.kanban/memory.md` (`git commit -- <path>`), retries once on an `index.lock` race, and
+      never throws. Skips a non-repo, an in-progress merge/rebase/cherry-pick, a gitignored
+      `.kanban/`, and an unchanged file; `--no-verify` keeps project hooks out of a background pass
+- [x] `project-memory-consolidation.ts` — injectable `commitMemory` dep, exactly one commit per
+      automatic pass (after compaction, so the pass lands as a single commit), `commit` on
+      `ProjectMemoryJobResult`
+- [x] `src/core/api-contract.ts` — `runtimeProjectMemoryCommitSchema` + optional `commit` on the
+      memory job response, so the outcome crosses the tRPC boundary
+- [x] `web-ui` `use-project-memory` toasts committed / failed / skipped-for-git-operation outcomes;
+      `project-memory-section.tsx` says automatic updates are committed
+- [x] Tests: `project-memory-commit.test.ts` (real git: path-limited commit, unrelated dirty file
+      untouched, no-op, gitignored, mid-merge, non-repo), `project-memory-consolidation.test.ts`
+      (one commit per pass, none when idle/disabled, contract schema), `use-project-memory.test.tsx`
+- [x] `npm run test:fast` (708) + `test/integration` (40) + `web:test` (585) + both typechecks + biome
+- [x] Docs: `STRUCTURE.md`, `docs/architecture.md`, `AGENTS.md`
+
+Future improvements:
+- Show `skipReason` (`gitignored`, merge in progress, no changes) in the project memory dialog
+  instead of only a transient toast.
+- Offer the same path-limited commit for hand-edited memory behind an explicit toggle.
+
 ## Shipped — task cost survives a restored session
 
 - [x] Root cause: the SDK's `usage` totals are per runtime process (`usageBySession` starts at

@@ -31,7 +31,7 @@ kanban/
 | `cline-sdk/` | native Cline integration behind local boundary modules |
 | `workspace/` | worktrees, git operations, diffs, checkpoints, file search |
 | `projects/`, `config/`, `state/`, `prompts/` | project paths, runtime config, persisted state, prompts |
-| `memory/` | repo-local `.kanban/` memories, local raw-history archive, consolidation/compaction |
+| `memory/` | repo-local `.kanban/` memories, local raw-history archive, consolidation/compaction, automatic memory commits |
 | `auto-continue/` | task status protocol (prompt closer + marker parser), the pure auto-continue decision, and the Jev decision judge over OpenRouter's Decisions API |
 
 ### Native Cline boundary (`src/cline-sdk/`)
@@ -194,6 +194,7 @@ consolidation scheduler / manual job
         -> runSdkOneShotCompletion (default model, via sdk-provider-boundary)
         -> writes <repo>/.kanban/memory.md (size-capped), clears consumed archive
    -> project-memory-compaction when memory exceeds maxBytes
+   -> project-memory-commit   one path-limited commit of memory.md for the whole pass
 ```
 
 Memory settings are split by scope, and the UI mirrors that split:
@@ -215,6 +216,13 @@ Key invariants:
 - `.kanban/config.json` holds **project-scoped** overrides only (toggles, size budget);
   `~/.cline/kanban/memory-defaults.json` holds the **global** prompts. A project can never pin a prompt.
 - The consolidation scheduler is unref'd and best-effort; it never blocks task startup.
+- Automatic memory is **committed, not just written**. `project-memory-commit` runs once per
+  automatic pass and commits only `<repo>/.kanban/memory.md` (`git commit -- <path>`), so the
+  user's staged and unstaged work stays exactly as they left it. It skips when git is mid
+  operation (`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `rebase-*`), when git ignores
+  `.kanban/`, and when the file did not change; `--no-verify` keeps project hooks (test suites,
+  linters) out of a background pass. Hand-edited memory (dialog, `kanban memory …`) stays a
+  normal working-tree change.
 
 ### Task status protocol & auto-continue
 
@@ -468,8 +476,8 @@ Key invariants:
 - Workspace state/project config: per-project board/UI state.
 - Cline provider settings, keys, OAuth tokens: SDK-backed provider store.
 - Cline chat history: SDK persisted session artifacts (source of truth on reload).
-- Project memory: `<repo>/.kanban/memory.md` (committed) + `.kanban/config.json` (project overrides:
-  toggles, size budget).
+- Project memory: `<repo>/.kanban/memory.md` (committed; automatic passes commit it themselves)
+  + `.kanban/config.json` (project overrides: toggles, size budget).
 - Global memory prompts: `~/.cline/kanban/memory-defaults.json` (Settings -> Memory).
 - Raw memory history archive: `~/.cline/kanban/workspaces/<id>/archive/*.jsonl` (local only, never git).
 
