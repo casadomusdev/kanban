@@ -7,6 +7,7 @@ import {
 	parseTaskStatusMarker,
 	renderTaskStatusCloser,
 	resolveTaskSessionPrompt,
+	stripTaskStatusMarkers,
 } from "../../../src/auto-continue/task-status-marker";
 
 describe("renderTaskStatusCloser", () => {
@@ -144,5 +145,31 @@ describe("parseGitStatusMarker", () => {
 		const message = "Pushed the branch.\n\nGIT_STATUS: pushed\nKANBAN_STATUS: complete";
 		expect(parseGitStatusMarker(message)).toBe("pushed");
 		expect(parseTaskStatusMarker(message)).toBe("complete");
+	});
+});
+
+describe("stripTaskStatusMarkers", () => {
+	it("drops the protocol trailer from agent text", () => {
+		expect(stripTaskStatusMarkers("Pushed the branch.\n\nGIT_STATUS: pushed\nKANBAN_STATUS: complete")).toBe(
+			"Pushed the branch.",
+		);
+	});
+
+	it("returns text without markers untouched", () => {
+		expect(stripTaskStatusMarkers("Finished the refactor, tests pass.")).toBe("Finished the refactor, tests pass.");
+		expect(stripTaskStatusMarkers("")).toBe("");
+	});
+
+	it("keeps prose that only mentions a marker mid-sentence", () => {
+		const text = "Kanban reads KANBAN_STATUS: complete from the agent's final message.";
+		expect(stripTaskStatusMarkers(text)).toBe(text);
+	});
+
+	it("tolerates markdown emphasis, bullets and case", () => {
+		expect(stripTaskStatusMarkers("Done.\n- `kanban_status: partial`\n**GIT_STATUS:** uncommitted")).toBe("Done.");
+	});
+
+	it("keeps the body of the message intact", () => {
+		expect(stripTaskStatusMarkers("Line one\n\nLine two\nGIT_STATUS: committed")).toBe("Line one\n\nLine two");
 	});
 });

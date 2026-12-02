@@ -64,12 +64,20 @@ Future improvements:
 - [x] `src/cline-sdk/cline-event-adapter.ts`: one `buildTurnFinishedSummaryPatch` for both turn-end
       events records the marker; a turn without a marker clears the previous claim. Summary
       defaults in `cline-session-state.ts` / `terminal/session-manager.ts`
-- [x] `web-ui/src/components/shared/git-status-pill.tsx` — Uncommitted / Committed / Pushed with a
-      tooltip that says it is the agent's report; rendered in the card badge row next to
-      `Auto-continue ×N`
-- [x] Tests: marker parser (23), adapter summary recording, `board-card` badge cases;
-      `npm run test:fast` (732) + `web:test` (589) + both typechecks + biome clean
-- [x] Docs: `STRUCTURE.md` (protocol diagram + invariants), `AGENTS.md`
+- [x] `web-ui/src/components/shared/git-status-pill.tsx` — compact corner chip: `git ✓` when the
+      agent reports committed, `git ✓✓` when it also pushed, with a tooltip that says it is the
+      agent's report; renders nothing for `uncommitted` / unknown
+- [x] Card reads the report as one signal per state: `uncommitted` → Commit / Open PR buttons +
+      blue accent, `committed` / `pushed` → corner chip next to the cost pill + green accent,
+      no report → worktree heuristic + neutral accent. Corner group owns the absolute positioning
+      and rows reserve `pr-16` / `pr-24`
+- [x] Chat transcript hides the protocol trailer: `stripTaskStatusMarkers` (runtime helper) applied
+      in `cline-chat-message-item`, reached through the `@runtime-task-status-marker` alias in
+      tsconfig + vite + vitest configs
+- [x] Tests: marker parser + stripper (28), adapter summary recording, `board-card` gating / chip /
+      accent cases, `cline-chat-message-item` strip cases; `npm run test:fast` (737) +
+      `web:test` (593) + both typechecks + biome + `web:build` clean
+- [x] Docs: `STRUCTURE.md` (protocol diagram, card publication state), `AGENTS.md`
 
 Future improvements:
 - Cross-check the reported status against the worktree's real `changedFiles` / ahead count and

@@ -1,63 +1,64 @@
-// Agent-reported publication state for a task: is this card's work committed, and was it pushed?
+// Agent-reported publication state for a task: has this card's work been committed, and was it
+// pushed?
 //
 // The value is the `GIT_STATUS:` marker from the task status protocol, i.e. a self-report — Kanban
-// never probes git for it. A task that never reported a marker renders nothing rather than a
-// guess, so the pill only ever says what the agent claimed.
-import { CloudUpload, GitCommitHorizontal, type LucideIcon } from "lucide-react";
+// never probes git for it. The chip deliberately only renders once the work is *published*
+// (`committed` / `pushed`): an `uncommitted` card is already shouting for attention through its
+// Commit / Open PR buttons and accent colour, and an unknown status renders nothing at all rather
+// than a guess.
+import { Check } from "lucide-react";
 
 import { cn } from "@/components/ui/cn";
 import type { RuntimeTaskGitStatus } from "@/runtime/types";
 
 interface GitStatusDisplay {
-	label: string;
-	icon: LucideIcon;
-	className: string;
+	/** Hover text: what the agent claimed, and that it is a claim. */
 	title: string;
+	checks: number;
 }
 
-const GIT_STATUS_DISPLAY: Record<RuntimeTaskGitStatus, GitStatusDisplay> = {
-	uncommitted: {
-		label: "Uncommitted",
-		icon: GitCommitHorizontal,
-		className: "border-status-orange/30 bg-status-orange/10 text-status-orange",
-		title: "The agent reports changes in this task's worktree that are not committed yet.",
-	},
+const GIT_STATUS_DISPLAY: Record<"committed" | "pushed", GitStatusDisplay> = {
 	committed: {
-		label: "Committed",
-		icon: GitCommitHorizontal,
-		className: "border-status-blue/30 bg-status-blue/10 text-status-blue",
 		title: "The agent reports the work is committed on the task branch, but not pushed yet.",
+		checks: 1,
 	},
 	pushed: {
-		label: "Pushed",
-		icon: CloudUpload,
-		className: "border-status-green/30 bg-status-green/10 text-status-green",
 		title: "The agent reports the work is committed and pushed to origin.",
+		checks: 2,
 	},
 };
+
+function renderChecks(count: number): React.ReactElement[] {
+	return Array.from({ length: count }, (_, index) => (
+		<Check key={`check-${index}`} size={10} strokeWidth={3} className="shrink-0" />
+	));
+}
 
 export interface GitStatusPillProps {
 	status: RuntimeTaskGitStatus | null | undefined;
 	className?: string;
 }
 
+/**
+ * Compact `git ✓` / `git ✓✓` chip. One check means committed, two mean committed and pushed; the
+ * label text stays out of the way so the card corner does not get noisy.
+ */
 export function GitStatusPill({ status, className }: GitStatusPillProps): React.ReactElement | null {
-	if (!status) {
+	if (status !== "committed" && status !== "pushed") {
 		return null;
 	}
 	const display = GIT_STATUS_DISPLAY[status];
-	const Icon = display.icon;
 	return (
 		<span
 			title={display.title}
 			className={cn(
-				"inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs",
-				display.className,
+				"inline-flex items-center gap-0.5 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs",
+				"border-status-green/30 bg-status-green/10 text-status-green",
 				className,
 			)}
 		>
-			<Icon size={12} className="shrink-0" />
-			<span>{display.label}</span>
+			<span className="font-mono leading-none">git</span>
+			{renderChecks(display.checks)}
 		</span>
 	);
 }

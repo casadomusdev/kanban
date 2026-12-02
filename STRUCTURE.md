@@ -272,9 +272,15 @@ Key invariants:
   decision. `cline-event-adapter` parses it once when a turn ends and stores it on
   `RuntimeTaskSessionSummary.reportedGitStatus`, so the card reads one field instead of re-parsing
   every transcript on render; the last turn's report replaces the previous one, and a turn that
-  reports nothing clears it. It is the agent's claim, not a git probe — the badge
-  (`components/shared/git-status-pill.tsx`, "Uncommitted" / "Committed" / "Pushed") says so in its
-  tooltip, and PTY agents never produce one because they have no final message to parse.
+  reports nothing clears it. It is the agent's claim, not a git probe — the card chip
+  (`components/shared/git-status-pill.tsx`) says so in its tooltip, and PTY agents never produce one
+  because they have no final message to parse.
+- The markers are **not shown in the chat transcript**: `stripTaskStatusMarkers` drops the trailer
+  lines at render time (`cline-chat-message-item`), so the stored message stays faithful and
+  auto-continue still reads the raw text. The web-ui pulls that helper through the
+  `@runtime-task-status-marker` alias, which has to be declared in `web-ui/tsconfig.json`,
+  `vite.config.ts` **and** `vitest.config.ts` — a value import is not erased like the type-only
+  `@runtime-contract` one, so tsconfig paths alone are not enough.
 - The closer is added at the session start boundary, so the Cline SDK and PTY paths share it.
   Home sidebar sessions reuse that handler and are deliberately excluded, and the card's own
   `prompt`/derived title are left untouched.
@@ -319,6 +325,33 @@ Key invariants:
 | `runtime/` | tRPC client, state-stream hook + reducer, workspace/config queries |
 | `stores/` | module-level external stores consumed with `useSyncExternalStore` |
 | `terminal/`, `resize/`, `telemetry/`, `utils/` | cross-cutting helpers |
+
+### Card publication state
+
+One `GIT_STATUS` report drives three signals on the board card, so an idle-looking card still says
+whether its work has been published. The `committed` / `pushed` chip sits next to the cost pill;
+the `uncommitted` state is carried by the buttons and the accent instead, which keeps the corner
+quiet for the case that actually needs action.
+
+```text
+summary.reportedGitStatus
+   uncommitted  -> Commit / Open PR buttons + blue accent, no corner chip
+   committed    -> "git ✓"  corner chip + green accent, prompt buttons retired
+   pushed       -> "git ✓✓" corner chip + green accent, prompt buttons retired
+   null (never reported: PTY agents, older sessions)
+                -> worktree heuristic (review column + changedFiles > 0) + neutral accent
+```
+
+Key invariants:
+
+- The card's Commit / Open PR visibility comes from `reportedGitStatus`, **not** from
+  `changedFiles`: a published card keeps its dirty worktree (later edits) without re-offering the
+  prompts. The detail action row (`task-action-row.tsx`) stays un-gated — a commit can come from
+  the CLI or a hand-typed turn.
+- `GitStatusPill` renders nothing for `uncommitted` / unknown on purpose; if you add a second
+  surface for it, keep the chip's "one check = committed, two = pushed" reading.
+- The accent lives on the card's inner div (`gitAccentClass`), and hover no longer rewrites the
+  border, otherwise the state colour would disappear on mouse-over.
 
 ### Project sidebar
 
@@ -374,10 +407,11 @@ Key invariants:
   top: task total = carried + this run's `usage` + auto-continue. Without the carry, restoring a
   task from Done made its cost readout drop to nothing (and later show only the new run).
 - Both cost readouts are the same outlined pill (`components/shared/cost-pill.tsx`), so a spend
-  figure looks identical in the composer and on the card. On a card the pill is absolutely
-  positioned in the bottom-right corner of the card body, deliberately hovering over whatever
-  text ends there; rows that would otherwise sit under it (Commit / Open PR, the automatic-action
-  cancel) reserve `pr-16` so the pill never covers a button.
+  figure looks identical in the composer and on the card. On a card the pill sits in an absolutely
+  positioned bottom-right corner group, deliberately hovering over whatever text ends there; rows
+  that would otherwise sit under it (Commit / Open PR, the automatic-action cancel) reserve
+  `cornerReserveClass` (`pr-16`, or `pr-24` once the git chip shares the corner) so the pills never
+  cover a button.
 
 ### Chat streaming (performance-sensitive)
 

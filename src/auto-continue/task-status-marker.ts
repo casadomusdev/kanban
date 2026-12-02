@@ -146,3 +146,28 @@ export function parseGitStatusMarker(text: string | null | undefined): RuntimeTa
 	}
 	return latest;
 }
+
+// A protocol trailer line, including the bullet or markdown emphasis an agent may wrap it in.
+const STATUS_MARKER_LINE_PATTERN = new RegExp(
+	`^\\s*(?:[-*+>]\\s*)?${MARKDOWN_PADDING}\\s*(?:${KANBAN_STATUS_MARKER}|${GIT_STATUS_MARKER})\\s*${MARKDOWN_PADDING}\\s*:`,
+	"iu",
+);
+
+const HAS_STATUS_MARKER_PATTERN = new RegExp(`${KANBAN_STATUS_MARKER}|${GIT_STATUS_MARKER}`, "iu");
+
+/**
+ * Drops the `GIT_STATUS:` / `KANBAN_STATUS:` trailer from agent text for display. The markers are
+ * Kanban bookkeeping — auto-continue reads them off the raw final message and the session summary
+ * carries the parsed values — so the transcript does not need to show them to the user.
+ */
+export function stripTaskStatusMarkers(text: string): string {
+	if (!text || !HAS_STATUS_MARKER_PATTERN.test(text)) {
+		return text;
+	}
+	const lines = text.split("\n");
+	const keptLines = lines.filter((line) => !STATUS_MARKER_LINE_PATTERN.test(line));
+	if (keptLines.length === lines.length) {
+		return text;
+	}
+	return keptLines.join("\n").replace(/\s+$/u, "");
+}
