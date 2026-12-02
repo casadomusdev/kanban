@@ -36,7 +36,7 @@ import { AccountOrganizationSection } from "@/components/shared/account-organiza
 import { AutoContinueSection } from "@/components/shared/auto-continue-section";
 import { ClineSetupSection } from "@/components/shared/cline-setup-section";
 import { ContextManagementSection } from "@/components/shared/context-management-section";
-import { ProjectMemorySection } from "@/components/shared/project-memory-section";
+import { MemoryPromptsSection } from "@/components/shared/memory-prompts-section";
 import {
 	getRuntimeShortcutIconComponent,
 	getRuntimeShortcutPickerOption,
@@ -1204,7 +1204,7 @@ export function RuntimeSettingsDialog({
 						</h2>
 					</div>
 					<div className="rounded-lg border border-border bg-surface-0 px-4 py-3 mb-4">
-						<ProjectMemorySection workspaceId={workspaceId} enabled={open} />
+						<MemoryPromptsSection workspaceId={workspaceId} enabled={open} />
 					</div>
 					<div data-settings-section="project" />
 					<div className="sticky top-0 -mx-5 px-5 pt-4 pb-2 bg-surface-1 z-10">

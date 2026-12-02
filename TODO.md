@@ -28,6 +28,19 @@ Current track: none — auto-continue is complete end to end (design and phase h
       recorded runtime-side by `recordAutoContinue`, so the card, detail view and composer all read
       the summary they already receive
 
+## Shipped — Project memory surface split
+- [x] Memory prompts (`~/.cline/kanban/memory-defaults.json`) are global defaults edited in
+      Settings → Memory (`memory.getPrompts` / `memory.savePrompts`, plain procedures);
+      `normalizeProjectMemoryOverrides` drops prompt keys so a project config cannot pin one
+- [x] Project state (content, inject/auto-consolidate/compact toggles, size budget, job actions)
+      moved out of the global settings dialog into `ProjectMemoryDialog` behind the top-bar brain
+      button; `saveSettings` no longer accepts prompts
+- [x] `web-ui/src/components/shared/memory-prompts-section.tsx` +
+      `hooks/use-project-memory-prompts.ts` own the prompt editors, reset-to-default and
+      `{{token}}` documentation
+- [x] Tests: `test/runtime/memory/project-memory-settings.test.ts` (scope split, clamping,
+      legacy project prompts ignored), `use-project-memory-prompts.test.tsx`, top-bar button cases
+
 ## Shipped — Large-project performance (450+ Done tasks)
 - [x] Phase 1 — Runtime: stop repeating full-board work
   - `src/state/workspace-state.ts`: file-identity cache for board/sessions/meta reads
@@ -101,7 +114,10 @@ Current track: none — auto-continue is complete end to end (design and phase h
 - [ ] Extract the shared task settings cluster out of `task-create-dialog.tsx` and
       `task-inline-create-card.tsx` into one reusable component
 - [ ] Let users reorder / hide action-row buttons
-- [ ] Per-project (not just global) action prompt overrides
+- [ ] Per-project (not just global) action prompt overrides — reuse the memory-defaults global
+      default + project override mechanism
+- [ ] Surface memory job progress (running/queued) in the project memory modal header
+- [ ] Expose `kanban memory prompts` CLI subcommands for the global memory prompt defaults
 - [ ] Offer `delivery: "steer"` as a "nudge without interrupting" composer variant
 - [ ] Show a composer hint while the agent owns the turn ("Enter interrupts and sends")
 - [ ] Surface the interrupted turn in the transcript ("turn interrupted by reply")

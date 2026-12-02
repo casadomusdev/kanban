@@ -72,8 +72,6 @@ export function useProjectMemory(workspaceId: string | null, enabled: boolean): 
 				consolidationEnabled: draftSettings.consolidationEnabled,
 				compactionEnabled: draftSettings.compactionEnabled,
 				maxBytes: draftSettings.maxBytes,
-				creationPrompt: draftSettings.creationPrompt,
-				compactionPrompt: draftSettings.compactionPrompt,
 			});
 			setData(next);
 		} catch (saveError) {

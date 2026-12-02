@@ -195,11 +195,24 @@ consolidation scheduler / manual job
    -> project-memory-compaction when memory exceeds maxBytes
 ```
 
+Memory settings are split by scope, and the UI mirrors that split:
+
+```text
+Settings -> Memory            (global, ~/.cline/kanban/memory-defaults.json)
+   creation prompt / compaction prompt
+
+Top bar brain button          (project, <repo>/.kanban/)
+   ProjectMemoryDialog -> ProjectMemorySection
+      memory.md content, inject / auto-consolidate / compact toggles, size budget,
+      consolidate now / compact now
+```
+
 Key invariants:
 
 - `src/memory/*` never imports `@clinebot/*`; LLM passes go through `sdk-provider-boundary.ts`.
 - Injection reads the **main repo root**, not the task worktree, so worktrees always see current memory.
-- `.kanban/config.json` holds per-project overrides; `~/.cline/kanban/memory-defaults.json` holds global defaults.
+- `.kanban/config.json` holds **project-scoped** overrides only (toggles, size budget);
+  `~/.cline/kanban/memory-defaults.json` holds the **global** prompts. A project can never pin a prompt.
 - The consolidation scheduler is unref'd and best-effort; it never blocks task startup.
 
 ### Task status protocol & auto-continue
@@ -443,7 +456,9 @@ Key invariants:
 - Workspace state/project config: per-project board/UI state.
 - Cline provider settings, keys, OAuth tokens: SDK-backed provider store.
 - Cline chat history: SDK persisted session artifacts (source of truth on reload).
-- Project memory: `<repo>/.kanban/memory.md` (committed) + `.kanban/config.json` (overrides).
+- Project memory: `<repo>/.kanban/memory.md` (committed) + `.kanban/config.json` (project overrides:
+  toggles, size budget).
+- Global memory prompts: `~/.cline/kanban/memory-defaults.json` (Settings -> Memory).
 - Raw memory history archive: `~/.cline/kanban/workspaces/<id>/archive/*.jsonl` (local only, never git).
 
 ## Testing

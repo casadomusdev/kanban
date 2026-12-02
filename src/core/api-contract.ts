@@ -1455,10 +1455,23 @@ export const runtimeProjectMemorySettingsSaveRequestSchema = z.object({
 	consolidationEnabled: z.boolean().optional(),
 	compactionEnabled: z.boolean().optional(),
 	maxBytes: z.number().int().positive().optional(),
+});
+export type RuntimeProjectMemorySettingsSaveRequest = z.infer<typeof runtimeProjectMemorySettingsSaveRequestSchema>;
+
+/** Global memory prompts (Settings -> Memory) plus their built-in defaults. */
+export const runtimeProjectMemoryPromptsSchema = z.object({
+	creationPrompt: z.string(),
+	compactionPrompt: z.string(),
+	creationPromptDefault: z.string(),
+	compactionPromptDefault: z.string(),
+});
+export type RuntimeProjectMemoryPrompts = z.infer<typeof runtimeProjectMemoryPromptsSchema>;
+
+export const runtimeProjectMemoryPromptsSaveRequestSchema = z.object({
 	creationPrompt: z.string().optional(),
 	compactionPrompt: z.string().optional(),
 });
-export type RuntimeProjectMemorySettingsSaveRequest = z.infer<typeof runtimeProjectMemorySettingsSaveRequestSchema>;
+export type RuntimeProjectMemoryPromptsSaveRequest = z.infer<typeof runtimeProjectMemoryPromptsSaveRequestSchema>;
 
 export const runtimeProjectMemoryJobResponseSchema = z.object({
 	ok: z.boolean(),
