@@ -576,26 +576,8 @@ export function useBoardInteractions({
 		enabled: autoContinueEnabled === true,
 		evaluate: evaluateAutoContinue ?? (async () => null),
 		sendPrompt: sendAutoContinuePrompt,
-		onNudgeSent: (taskId, decision) => {
-			// The nudge count and its spend are both per-task, and the spend rolls into the task
-			// total shown on the card alongside the agent's own reported cost.
-			const nudgeCostUsd = typeof decision.costUsd === "number" && decision.costUsd > 0 ? decision.costUsd : 0;
-			setBoard((currentBoard) => ({
-				...currentBoard,
-				columns: currentBoard.columns.map((column) => ({
-					...column,
-					cards: column.cards.map((card) =>
-						card.id === taskId
-							? {
-									...card,
-									autoContinueCount: (card.autoContinueCount ?? 0) + 1,
-									autoContinueCostUsd: (card.autoContinueCostUsd ?? 0) + nudgeCostUsd,
-								}
-							: card,
-					),
-				})),
-			}));
-		},
+		// The runtime records the nudge count and its judged cost on the session summary, so the
+		// card and detail view read it from there rather than keeping a second copy on the board.
 	});
 
 	const resumeTaskFromTrash = useCallback(

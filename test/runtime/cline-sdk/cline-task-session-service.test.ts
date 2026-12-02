@@ -1090,6 +1090,24 @@ describe("InMemoryClineTaskSessionService", () => {
 		expect(messages.some((message) => message.content.includes("auto-continue 1/3"))).toBe(false);
 	});
 
+	it("records auto-continue nudges and their judged cost on the summary", async () => {
+		const { service } = createTrackedService();
+		await service.startTaskSession({
+			taskId: "task-1",
+			cwd: "/tmp/worktree",
+			prompt: "Initial prompt",
+		});
+
+		expect(service.getSummary("task-1")?.autoContinueCount).toBe(0);
+		service.recordAutoContinue("task-1", 0.0021);
+		service.recordAutoContinue("task-1", 0.0009);
+
+		const summary = service.getSummary("task-1");
+		expect(summary?.autoContinueCount).toBe(2);
+		expect(summary?.autoContinueCostUsd).toBeCloseTo(0.003, 6);
+		expect(service.recordAutoContinue("missing-task", 0.5)).toBeNull();
+	});
+
 	it("rebinds a persisted session after restart and resumes chat on the next message", async () => {
 		const { service, runtime } = createTrackedService();
 		runtime.readPersistedTaskSessionMock.mockResolvedValue({

@@ -20,6 +20,8 @@ export interface AutoContinueSessionLike {
 	state: string;
 	updatedAt: number;
 	latestHookActivity?: { finalMessage?: string | null } | null;
+	/** Nudges the runtime has already recorded for this task. */
+	autoContinueCount?: number;
 }
 
 export interface AutoContinueDecision {
@@ -118,7 +120,7 @@ export function useAutoContinue({
 				taskTitle: selection.card.title,
 				taskPrompt: selection.card.prompt,
 				finalMessage: session.latestHookActivity?.finalMessage ?? null,
-				nudgesUsed: selection.card.autoContinueCount ?? 0,
+				nudgesUsed: session.autoContinueCount ?? 0,
 				planMode: selection.card.startInPlanMode === true,
 				cancelled: session.state === "interrupted",
 			});

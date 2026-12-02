@@ -24,8 +24,9 @@ Current track: none — auto-continue is complete end to end (design and phase h
       toggle, write-only key, model, threshold, budget)
 - [x] Phase E2e: per-task cost tally (`utils/task-cost.ts` sums agent `usage.totalCostUsd` + the
       card's accumulated `autoContinueCostUsd`; card renders the total with a breakdown tooltip)
-- [ ] Follow-up: move auto-continue count/spend onto `RuntimeTaskSessionSummary` so every surface
-      (composer, detail view, card) reads one field instead of threading card props
+- [x] Phase E2f: `autoContinueCount` / `autoContinueCostUsd` live on `RuntimeTaskSessionSummary`,
+      recorded runtime-side by `recordAutoContinue`, so the card, detail view and composer all read
+      the summary they already receive
 
 ## Shipped — Large-project performance (450+ Done tasks)
 - [x] Phase 1 — Runtime: stop repeating full-board work

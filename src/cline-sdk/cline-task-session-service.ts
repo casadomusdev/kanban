@@ -117,6 +117,8 @@ export interface ClineTaskSessionService {
 	listSlashCommands(workspacePath: string): Promise<ClineSdkSlashCommand[]>;
 	loadTaskSessionMessages(taskId: string): Promise<ClineTaskMessage[]>;
 	applyTurnCheckpoint(taskId: string, checkpoint: RuntimeTaskTurnCheckpoint): RuntimeTaskSessionSummary | null;
+	/** Records one automatic nudge and its judged cost against the task summary. */
+	recordAutoContinue(taskId: string, costUsd: number): RuntimeTaskSessionSummary | null;
 	dispose(): Promise<void>;
 }
 
@@ -852,6 +854,15 @@ export class InMemoryClineTaskSessionService implements ClineTaskSessionService 
 
 	applyTurnCheckpoint(taskId: string, checkpoint: RuntimeTaskTurnCheckpoint): RuntimeTaskSessionSummary | null {
 		const summary = this.messageRepository.applyTurnCheckpoint(taskId, checkpoint);
+		if (!summary) {
+			return null;
+		}
+		this.emitSummary(summary);
+		return summary;
+	}
+
+	recordAutoContinue(taskId: string, costUsd: number): RuntimeTaskSessionSummary | null {
+		const summary = this.messageRepository.recordAutoContinue(taskId, costUsd);
 		if (!summary) {
 			return null;
 		}

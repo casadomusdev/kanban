@@ -122,10 +122,13 @@ type or a transport error all mean "do not nudge".
       confident `$0.00`. `BoardCard.autoContinueCostUsd` accumulates `AutoContinueJudgement.costUsd`
       on each nudge, and `board-card.tsx` renders a `$x.xx` pill with an agent / auto-continue /
       total tooltip breakdown.
-- [ ] Follow-up (architecture): move the auto-continue count and spend onto
-      `RuntimeTaskSessionSummary` instead of `BoardCard`. The runtime already knows each
-      judgement's cost, and the summary is what every surface (composer, detail view, card) already
-      receives — that removes per-surface cost threading instead of repeating it.
+- [x] Phase E2f (single source of truth): `autoContinueCount` / `autoContinueCostUsd` live on
+      `RuntimeTaskSessionSummary` and are recorded runtime-side by `recordAutoContinue` (terminal
+      session manager and the Cline session service, both emitting the summary) when
+      `evaluateAutoContinue` returns `continue`. The card, detail view and composer all read the
+      summary they already receive, so there is no per-surface threading and no second copy on
+      `BoardCard`. Recorded at decision time rather than on the client's send because the judge call
+      is what Kanban actually paid for.
 - [~] Phase C — `SdkOneShotJudge` dropped: prose completions are the wrong primitive for a
       probability decision, and Jev gives a threshold plus its own cost.
 

@@ -30,7 +30,6 @@ function createBoard(columnId: BoardColumnId = "in_progress"): BoardData {
 						title: "Startup freeze",
 						prompt: "Fix the startup freeze.",
 						startInPlanMode: false,
-						autoContinueCount: 1,
 						baseRef: "main",
 						createdAt: 0,
 						updatedAt: 0,
@@ -46,6 +45,7 @@ function createSession(overrides: Partial<AutoContinueSessionLike> = {}): AutoCo
 	return {
 		state: "idle",
 		updatedAt: 10,
+		autoContinueCount: 1,
 		latestHookActivity: { finalMessage: "Phase 1 done.\n\nKANBAN_STATUS: partial" },
 		...overrides,
 	};

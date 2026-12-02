@@ -314,6 +314,14 @@ export const runtimeTaskSessionSummarySchema = z.object({
 	contextWindowTokens: z.number().int().positive().nullable().optional(),
 	/** Cumulative token and cost totals for the session; from SDK usage events. */
 	usage: runtimeTaskSessionUsageSchema.nullable().optional(),
+	/**
+	 * Automatic nudges Kanban has sent for this task. Lives on the summary (not the card) because
+	 * every surface — composer, detail view, board card — already receives the summary, and the
+	 * runtime is what records a nudge. Optional so previously persisted summaries stay valid.
+	 */
+	autoContinueCount: z.number().int().nonnegative().optional(),
+	/** What those nudges cost, summed into the task's total spend alongside `usage.totalCostUsd`. */
+	autoContinueCostUsd: z.number().nonnegative().nullable().optional(),
 	latestTurnCheckpoint: runtimeTaskTurnCheckpointSchema.nullable().optional(),
 	previousTurnCheckpoint: runtimeTaskTurnCheckpointSchema.nullable().optional(),
 });

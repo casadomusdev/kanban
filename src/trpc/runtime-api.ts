@@ -213,6 +213,27 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 					judge,
 				});
 
+				// Record the nudge on the summary so every surface (card, detail, composer) reads one
+				// field, and so the judged cost rolls into the task's total spend. Recorded here rather
+				// than on the client because the judge call is what Kanban paid for.
+				if (decision.action === "continue") {
+					const recorded =
+						clineTaskSessionService.recordAutoContinue(input.taskId, decision.costUsd ?? 0) ??
+						terminalManager.recordAutoContinue(input.taskId, decision.costUsd ?? 0);
+					if (!recorded) {
+						return {
+							ok: false,
+							action: null,
+							reason: null,
+							source: null,
+							prompt: null,
+							attempt: null,
+							costUsd: null,
+							error: "Task session is not available to record the nudge.",
+						};
+					}
+				}
+
 				return {
 					ok: true,
 					action: decision.action,

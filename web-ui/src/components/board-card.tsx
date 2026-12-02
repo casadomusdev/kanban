@@ -457,9 +457,10 @@ export const BoardCard = memo(function BoardCard({
 	// Task total = what the provider charged for the agent session plus Kanban's own auxiliary
 	// spend (auto-continue judgements), tallied the way Cline reports a task. `null` when nothing
 	// is priced, so an unpriced task never renders a confident `$0.00`.
+	const autoContinueCount = sessionSummary?.autoContinueCount ?? 0;
 	const taskCost = resolveTaskCost({
 		agentCostUsd: sessionSummary?.usage?.totalCostUsd ?? null,
-		auxiliaryCostUsd: card.autoContinueCostUsd ?? null,
+		auxiliaryCostUsd: sessionSummary?.autoContinueCostUsd ?? null,
 	});
 	const taskTotalCostLabel = formatCostUsd(taskCost.totalCostUsd);
 	const taskCostTooltip = [
@@ -766,15 +767,15 @@ export const BoardCard = memo(function BoardCard({
 									</span>
 								</div>
 							) : null}
-							{card.autoContinueCount || taskTotalCostLabel ? (
+							{autoContinueCount || taskTotalCostLabel ? (
 								<div className="mt-1 flex flex-wrap items-center gap-1">
-									{card.autoContinueCount ? (
+									{autoContinueCount ? (
 										<span
 											title="Kanban nudged this task automatically after the agent stopped mid-task."
 											className="inline-flex items-center gap-1 rounded-md border border-status-orange/30 bg-status-orange/10 px-1.5 py-0.5 text-xs text-status-orange"
 										>
 											<RotateCcw size={12} className="shrink-0" />
-											<span>Auto-continue ×{card.autoContinueCount}</span>
+											<span>Auto-continue ×{autoContinueCount}</span>
 										</span>
 									) : null}
 									{taskTotalCostLabel ? (

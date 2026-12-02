@@ -43,10 +43,6 @@ export interface BoardCard {
 	startInPlanMode: boolean;
 	autoReviewEnabled?: boolean;
 	autoReviewMode?: TaskAutoReviewMode;
-	/** Automatic nudges already sent for this task. Optional so older cards/fixtures stay valid. */
-	autoContinueCount?: number;
-	/** What those nudges cost, added to the agent's own spend for the task total. */
-	autoContinueCostUsd?: number;
 	images?: TaskImage[];
 	agentId?: RuntimeAgentId;
 	clineSettings?: RuntimeTaskClineSettings;
