@@ -45,6 +45,22 @@ Future improvements:
       `cline-task-session-service.test.ts`, `task-cost.test.ts`; 710 runtime + 40 integration +
       581 web tests green, both typechecks and biome clean
 
+## Shipped — sidebar add-project placement + restorable support cards
+
+- [x] `hooks/use-project-navigation-support-cards.ts` — one dismissal state for the beta notice and
+      the shortcuts card (`dismissedCards`, `hiddenCardIds`, `dismissCard`, `restoreCards`)
+- [x] `components/project-navigation-support-cards.tsx` — `ShortcutsCard` / `ProjectSupportFooter`
+      took their dismissal props from the panel, plus `RestoreSupportCardsButton`
+- [x] `project-navigation-panel.tsx` — "Add Project" above the list (expanded and collapsed rail),
+      restore row pinned at the bottom of the projects section
+- [x] Tests: add-project placement, dismiss → restore round trip with localStorage assertions
+- [x] `npx vitest run` in `web-ui` (582 tests) + `npx tsc --noEmit` + biome clean
+
+Future improvements:
+- Give the terminal-agent tips card the same restore affordance instead of its own local state.
+- Move the remaining `TerminalAgentHints` / `ProjectRow` out of `project-navigation-panel.tsx`
+      if it keeps growing.
+
 ## Shipped — cost pill in the card corner, pill outline in the composer
 
 - [x] `components/shared/cost-pill.tsx` — one outlined cost readout (`border-border`,

@@ -297,6 +297,32 @@ Key invariants:
 | `stores/` | module-level external stores consumed with `useSyncExternalStore` |
 | `terminal/`, `resize/`, `telemetry/`, `utils/` | cross-cutting helpers |
 
+### Project sidebar
+
+`components/project-navigation-panel.tsx` is the sidebar shell (width drag, collapse, sections).
+Its dismissible support cards live in `components/project-navigation-support-cards.tsx` and are
+controlled from the shell, because one restore affordance has to flip both of them back on.
+
+```text
+hooks/use-project-navigation-support-cards
+  dismissedCards  -> betaNotice / shortcuts visibility (localStorage-backed)
+  hiddenCardIds   -> drives RestoreSupportCardsButton
+  dismissCard / restoreCards
+ProjectNavigationPanel
+  Add Project row             -> above the scrollable project list, not its last row
+  ShortcutsCard               -> isDismissed / onDismiss
+  ProjectSupportFooter        -> beta notice, isDismissed / onDismiss
+  RestoreSupportCardsButton   -> pinned last, only while something is hidden
+```
+
+Key invariants:
+
+- Dismissal state belongs to the hook, never to an individual card — a card that owns its own
+  `useState` cannot be un-hidden by the restore row.
+- `SUPPORT_CARD_LABELS` in the support-cards file turns `hiddenCardIds` into the restore label
+  ("Show beta notice & shortcuts"), so the wording always matches what is actually hidden. A new
+  dismissible sidebar card registers in the hook's id list and that label map.
+
 ### Session usage readout
 
 ```text
