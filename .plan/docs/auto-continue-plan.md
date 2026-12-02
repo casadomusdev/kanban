@@ -23,9 +23,11 @@ a guard rail around it.
 | `src/auto-continue/task-status-marker.ts` | closer text, idempotent append, tolerant marker parser, `resolveTaskSessionPrompt` (home-session exclusion) |
 | `src/auto-continue/decide-auto-continue.ts` | pure tier-0 decision table + nudge prompt |
 | `src/auto-continue/auto-continue-judge.ts` | `AutoContinueJudge` port for the optional second opinion |
-| `src/auto-continue/openrouter-decisions.ts` | OpenRouter Decisions API client (alpha) — zod-validated request/response |
+| `src/auto-continue/decisions-client.ts` | Decisions/System One API client — zod-validated request/response, shared by both providers |
+| `src/auto-continue/decisions-provider.ts` | provider profiles (OpenRouter proxy vs TypeSafe direct), endpoints, env vars, model normalization |
+| `src/auto-continue/auto-continue-judge-factory.ts` | builds the provider-appropriate client + judge, null without a key |
 | `src/auto-continue/jev-auto-continue-judge.ts` | `AutoContinueJudge` backed by Jev; one `noul` question, thresholded |
-| `src/auto-continue/auto-continue-settings.ts` | settings file (`~/.cline/kanban/auto-continue.json`), defaults, `OPENROUTER_API_KEY` fallback |
+| `src/auto-continue/auto-continue-settings.ts` | settings file (`~/.cline/kanban/auto-continue.json`), defaults, provider-aware key fallbacks |
 | `src/auto-continue/auto-continue-service.ts` | joins tier 0 + tier 1 into one decision for a finished turn |
 
 Wiring: `runtime-api.startTaskSession` decorates the prompt through `resolveTaskSessionPrompt`, so
@@ -38,10 +40,11 @@ prose on a bad day. Jev is a System One decision model: it answers a typed quest
 probability and its own `usage.cost`, so the loop thresholds a number instead of coercing text.
 `runSdkOneShotCompletion` is deliberately not used here — it answers in prose.
 
-Verified contract (OpenRouter, alpha):
+Verified contract (identical envelope on both providers):
 
 ```text
 POST https://openrouter.ai/api/alpha/decisions      Authorization: Bearer <OPENROUTER_API_KEY>
+POST https://api.typesafe.ai/v1/systemone          Authorization: Bearer <TYPESAFE_API_KEY>
 { model, state, questions }                         questions.<key>.type: noul | choice | score | box
 -> { id?, model, provider?, answers, usage }
    answers.<key>: { type:"noul", noul: 0..1, confidence? } | { type:"choice", choice, probabilities? }
@@ -50,12 +53,16 @@ POST https://openrouter.ai/api/alpha/decisions      Authorization: Bearer <OPENR
    usage: { input_tokens, output_tokens, cost? }
 ```
 
-- Model: `~typesafe/jev-latest` tracks the newest release; pin `typesafe/jev-1.13` if thresholds
-  are tuned against one version.
+- Model names are provider-specific: OpenRouter addresses `~typesafe/jev-latest` (or a pinned
+  `typesafe/jev-1.13`), TypeSafe's direct API uses the bare `jev-latest` / `jev-1.13`.
+  `normalizeDecisionsModel` rewrites between the two schemes on every settings save.
+- OpenRouter accepts `session_id` and `X-OpenRouter-Title` attribution; the direct API takes
+  neither, and its usage has no `cost`. Everything else is shared by `decisions-client.ts`.
 - Errors are documented per status (400/401/402/403/404/413/429/5xx); the client raises
-  `OpenRouterDecisionsError` with the status and the provider's message.
-- API key comes from `OPENROUTER_API_KEY` for now (`createJevAutoContinueJudgeFromEnv`); the
-  settings surface belongs to Phase E.
+  `DecisionsError` with the status and the provider's message.
+- API keys come from the settings file, then the provider env var (`OPENROUTER_API_KEY` /
+  `TYPESAFE_API_KEY`). OpenRouter additionally reuses the main Cline connection's key when that
+  connection is OpenRouter; TypeSafe never does. The browser only sees the `*Configured` flags.
 
 ## Tier-0 decision order
 
@@ -81,8 +88,9 @@ type or a transport error all mean "do not nudge".
 - [x] Phase D — OpenRouter Decisions client + Jev judge, zod-validated, fail-closed, cost-aware.
 - [x] Phase E1 (runtime) — settings file + defaults (off), `getAutoContinueSettings` /
       `saveAutoContinueSettings` / `evaluateAutoContinue` tRPC procedures, and
-      `auto-continue-service` joining tier 0 and tier 1. The API key never leaves the runtime:
-      the browser only learns `openRouterApiKeyConfigured`.
+      `auto-continue-service` joining tier 0 and tier 1. API keys never leave the runtime: the
+      browser only learns `openRouterApiKeyConfigured` / `openRouterApiKeyShared` /
+      `typeSafeApiKeyConfigured`.
 - [x] Phase E2a (web UI plumbing) — `web-ui/src/runtime/auto-continue-query.ts` (settings
       fetch/save + decision request), `web-ui/src/hooks/use-auto-continue.ts` (turn-end trigger with
       the `use-review-auto-actions` guards: one decision per finished turn via a
@@ -112,9 +120,10 @@ type or a transport error all mean "do not nudge".
 - [x] Phase E2d (settings surface): Settings → Auto-continue, a self-contained
       `components/shared/auto-continue-section.tsx` (same shape as `ProjectMemorySection`) mounted
       from `runtime-settings-dialog.tsx` with a nav entry and `data-settings-section` anchor. Covers
-      the enable toggle, OpenRouter key (write-only; shows "Already set" from
-      `openRouterApiKeyConfigured`), model, finished threshold and nudge budget, with dirty
-      detection and inline validation.
+      the enable toggle, provider selector (OpenRouter / TypeSafe), the matching write-only key
+      (shows "Already set" from `openRouterApiKeyConfigured` / `typeSafeApiKeyConfigured`, and
+      notes when OpenRouter is reusing the main connection's key), model, finished threshold and
+      nudge budget, with dirty detection and inline validation.
 - [x] Phase E2e (task cost tally): a task's total spend is the agent's own reported cost
       (`RuntimeTaskSessionSummary.usage.totalCostUsd`) plus Kanban's auxiliary spend for that task —
       today the auto-continue judgements. `utils/task-cost.ts` (`resolveTaskCost`) owns the sum and

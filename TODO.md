@@ -113,6 +113,22 @@ Future improvements:
 - Move the remaining `TerminalAgentHints` / `ProjectRow` out of `project-navigation-panel.tsx`
       if it keeps growing.
 
+## Shipped — auto-continue key sharing + TypeSafe direct provider
+
+- [x] Provider-aware key resolution: OpenRouter reuses the main Cline connection's key when that
+      connection is OpenRouter (`cline-provider-service.getSharedOpenRouterApiKey`); TypeSafe uses
+      only its own key or `TYPESAFE_API_KEY`
+- [x] Settings gain `provider` (`openrouter` | `typesafe`) and `typeSafeApiKey`, with provider-aware
+      model normalization (`~typesafe/jev-latest` ↔ `jev-latest`)
+- [x] `openrouter-decisions.ts` → `decisions-client.ts` (required endpoint, `includeSessionId`,
+      `DecisionsError`); new `decisions-provider.ts` profiles and `auto-continue-judge-factory.ts`
+- [x] Settings UI: provider selector + provider-aware credential field
+      (`auto-continue-provider-fields.tsx`), including the "reusing the Cline key" state
+- [x] Tests: provider profiles/model normalization, key resolution (dedicated/environment/shared/
+      TypeSafe), client envelopes for both providers, judge factory
+- [x] `npm run typecheck`, `npm run web:typecheck`, `npx vitest run test/runtime/auto-continue`,
+      biome on touched files
+
 ## Shipped — cost pill in the card corner, pill outline in the composer
 
 - [x] `components/shared/cost-pill.tsx` — one outlined cost readout (`border-border`,
