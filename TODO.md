@@ -1,7 +1,14 @@
 # TODO
 
-Current track: none — auto-continue is complete end to end (design and phase history in
-`.plan/docs/auto-continue-plan.md`). Completed tracks are kept below as a record.
+Current track: none. Completed tracks are kept below as a record.
+
+## Shipped — settings scroll-spy section ordering
+- [x] Extracted `SettingsSectionHeader` (scroll anchor + sticky title band) so the repeated
+      nine-copy header markup lives in one place in `runtime-settings-dialog.tsx`
+- [x] Rendered the Auto-continue section between Action Prompts and Notifications, matching the
+      sidebar order — the mismatch was what made the nav highlight jump backwards on scroll
+- [x] Regression test: DOM `[data-settings-section]` order must equal the sidebar order
+- [x] `npx vitest run` in `web-ui` (578 tests) + `npx tsc --noEmit` + biome clean
 
 ## Shipped — auto-continue (nudge agents that stop mid-task)
 - [x] Phase A: task-prompt closer (`KANBAN_STATUS: complete|partial|blocked`) — free, fixes the cause
@@ -95,6 +102,8 @@ Current track: none — auto-continue is complete end to end (design and phase h
       behind count), including on project load where the runtime resolves the branch itself
 
 ## Future improvements
+- [ ] Derive the settings sidebar entries and the section blocks from one ordered definition
+      instead of two hand-maintained lists (a test currently guards the ordering invariant)
 - [ ] Resolve task base refs against `origin/<baseRef>` (or warn) when the local branch is behind
       the remote: a stale local branch silently creates task worktrees on old commits
 - [ ] Add a runtime-instance lock so two Kanban processes cannot share `~/.cline/kanban`
@@ -108,7 +117,8 @@ Current track: none — auto-continue is complete end to end (design and phase h
       the whole `projects` array
 - [ ] Move `detectGitRepositoryInfo` fully async (`spawn`) so it never blocks the loop
 - [ ] Instrument render timings behind a debug flag (cards mounted, ms per render)
-- [ ] Split `App.tsx` (1200+ lines) and `board-card.tsx` into smaller modules
+- [ ] Split `App.tsx` (1200+ lines), `board-card.tsx`, and `runtime-settings-dialog.tsx`
+      (1300+ lines, one section block per settings surface) into smaller modules
 - [ ] Split `cline-agent-chat-panel.tsx` (~450 lines) into layout + composer wiring pieces
 - [ ] Add unit/integration tests for the memory pipeline (mock `runCompletion`)
 - [ ] Extract the shared task settings cluster out of `task-create-dialog.tsx` and

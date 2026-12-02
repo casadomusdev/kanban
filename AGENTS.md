@@ -115,6 +115,13 @@ Misc. tribal knowledge
   runtime must keep the task→session binding and the MCP tool bundle across turns, or every
   follow-up message restarts the SDK session from persisted history and the drained turn's
   events can no longer be routed to the task.
+- The settings dialog's sidebar entries (`SETTINGS_NAV_ITEMS`) and its `<SettingsSectionHeader>`
+  blocks are two separate lists that must stay in the same order. `handleBodyScroll` picks the
+  current section from anchor geometry in **document** order and then highlights that id in the
+  sidebar, so a section rendered out of sidebar order (Auto-continue once sat after Appearance
+  while the nav listed it before Notifications) makes the highlight jump backwards while scrolling
+  down. `runtime-settings-dialog.test.tsx` asserts the two orders match — add new sections in both
+  places.
 - All four agent action prompts (commit, PR, project memory, .clinerules) are editable in
   Settings -> Action Prompts and stored in `~/.cline/kanban/config.json` as
   `<name>PromptTemplate`, with the built-in text shipped as `<name>PromptTemplateDefault` from
