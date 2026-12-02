@@ -30,6 +30,30 @@ Future improvements:
 
 Completed tracks are kept below as a record.
 
+## Shipped — the task-detail transcript always follows its newest content
+
+- [x] Root cause: the transcript's stick was read from react-virtuoso. `followOutput` reacts to
+      the data count, so a message that keeps streaming never triggers it, and
+      `atBottomStateChange` reports `atBottom: false` (`SIZE_INCREASED`) whenever content outgrows
+      its follow-up scroll — read as "the user scrolled up", that latched auto-scroll off for the
+      rest of the turn. The `footer` (thinking indicator / credit-limit notice) also lived inside
+      the scroller, where `scrollToIndex(index: "LAST", align: "end")` stops at the last item and
+      leaves the footer, i.e. the true bottom, below the fold
+- [x] `web-ui/src/hooks/use-bottom-stick.ts` — pinned state from real `scroll` events only (growth
+      emits none), `pin()` for deliberate jumps, 48px tolerance
+- [x] `cline-chat-message-list.tsx` — one shared `useStickToNewestContent` per branch: re-pins on
+      every content change, re-asserts one frame later for items measured after the first pass,
+      re-pins when the transcript empties (task switch) or the last message is the user's;
+      virtualized branch scrolls with `scrollTo({ top: MAX_SAFE_INTEGER })` (clamps to the true
+      end) plus `alignToBottom` / `atBottomThreshold`; the footer renders below the scroller
+- [x] Tests: `use-bottom-stick.test.tsx`, `cline-chat-message-list.test.tsx` (virtualized branch
+      with a stubbed `ResizeObserver`), streaming-growth case in `cline-agent-chat-panel.test.tsx`;
+      588 web tests green, `tsc --noEmit` and biome clean
+
+Future improvements:
+- Offer a "jump to latest" pill while the user is scrolled up, instead of only re-pinning when
+  they scroll back to the bottom themselves.
+
 ## Shipped — auto-generated memories are committed automatically
 
 - [x] `src/memory/project-memory-commit.ts` — `commitProjectMemory(repoRoot)` commits only

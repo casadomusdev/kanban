@@ -383,6 +383,12 @@ Key invariants:
   caps retention; unobserved threads fall back to on-demand history loads.
 - `task-chat-messages.ts` is the single equality/upsert/merge implementation shared by
   the store and the chat session hook.
+- The transcript's sticky-bottom state lives in `web-ui/src/hooks/use-bottom-stick.ts` and is
+  driven by real scroll events: streamed content grows the scroller without emitting one, so
+  growth never unpins it, while react-virtuoso's `atBottomStateChange` flips on every
+  `SIZE_INCREASED` and would latch auto-scroll off mid-turn. The list's `footer` (thinking
+  indicator, credit-limit notice) renders **below** the scroller, so the scroller's end is the
+  transcript's true end.
 
 ### Large boards (performance-sensitive)
 
