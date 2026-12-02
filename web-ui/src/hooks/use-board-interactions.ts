@@ -4,6 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notifyError, showAppToast } from "@/components/app-toaster";
 import type { TaskGitAction } from "@/git-actions/build-task-git-action-prompt";
+import { type UseAutoContinueOptions, useAutoContinue } from "@/hooks/use-auto-continue";
 import { useLinkedBacklogTaskActions } from "@/hooks/use-linked-backlog-task-actions";
 import { useProgrammaticCardMoves } from "@/hooks/use-programmatic-card-moves";
 import { useReviewAutoActions } from "@/hooks/use-review-auto-actions";
@@ -77,6 +78,9 @@ interface UseBoardInteractionsInput {
 	readyForReviewNotificationsEnabled: boolean;
 	taskGitActionLoadingByTaskId: Record<string, TaskGitActionLoadingStateLike>;
 	runAutoReviewGitAction: (taskId: string, action: TaskGitAction) => Promise<boolean>;
+	/** Auto-continue setting; absent/false means the turn-end hook never asks for a decision. */
+	autoContinueEnabled?: boolean;
+	evaluateAutoContinue?: UseAutoContinueOptions["evaluate"];
 }
 
 export interface UseBoardInteractionsResult {
@@ -121,6 +125,8 @@ export function useBoardInteractions({
 	readyForReviewNotificationsEnabled,
 	taskGitActionLoadingByTaskId,
 	runAutoReviewGitAction,
+	autoContinueEnabled,
+	evaluateAutoContinue,
 }: UseBoardInteractionsInput): UseBoardInteractionsResult {
 	const previousSessionsRef = useRef<Record<string, RuntimeTaskSessionSummary>>({});
 	const notificationPermissionPromptInFlightRef = useRef(false);
@@ -537,6 +543,59 @@ export function useBoardInteractions({
 		runAutoReviewGitAction,
 		requestMoveTaskToTrash: requestMoveTaskToTrashWithAnimation,
 		resetKey: currentProjectId,
+	});
+
+	// Auto-continue nudges a task whose agent stopped mid-task. Transport differs by agent: a
+	// native Cline session takes the text as a chat turn (submitting "\r" would send a second,
+	// empty message), while a PTY agent needs the paste-then-Enter pair the action row uses.
+	const sendAutoContinuePrompt = useCallback(
+		async (taskId: string, prompt: string): Promise<boolean> => {
+			const typed = await sendTaskSessionInput(taskId, prompt, {
+				appendNewline: false,
+				mode: "paste",
+				origin: "auto_continue",
+			});
+			if (!typed.ok) {
+				return false;
+			}
+			if (sessions[taskId]?.agentId === "cline") {
+				return true;
+			}
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve, 200);
+			});
+			const submitted = await sendTaskSessionInput(taskId, "\r", { appendNewline: false });
+			return submitted.ok;
+		},
+		[sendTaskSessionInput, sessions],
+	);
+
+	useAutoContinue({
+		board,
+		sessions,
+		enabled: autoContinueEnabled === true,
+		evaluate: evaluateAutoContinue ?? (async () => null),
+		sendPrompt: sendAutoContinuePrompt,
+		onNudgeSent: (taskId, decision) => {
+			// The nudge count and its spend are both per-task, and the spend rolls into the task
+			// total shown on the card alongside the agent's own reported cost.
+			const nudgeCostUsd = typeof decision.costUsd === "number" && decision.costUsd > 0 ? decision.costUsd : 0;
+			setBoard((currentBoard) => ({
+				...currentBoard,
+				columns: currentBoard.columns.map((column) => ({
+					...column,
+					cards: column.cards.map((card) =>
+						card.id === taskId
+							? {
+									...card,
+									autoContinueCount: (card.autoContinueCount ?? 0) + 1,
+									autoContinueCostUsd: (card.autoContinueCostUsd ?? 0) + nudgeCostUsd,
+								}
+							: card,
+					),
+				})),
+			}));
+		},
 	});
 
 	const resumeTaskFromTrash = useCallback(

@@ -32,6 +32,7 @@ kanban/
 | `workspace/` | worktrees, git operations, diffs, checkpoints, file search |
 | `projects/`, `config/`, `state/`, `prompts/` | project paths, runtime config, persisted state, prompts |
 | `memory/` | repo-local `.kanban/` memories, local raw-history archive, consolidation/compaction |
+| `auto-continue/` | task status protocol (prompt closer + marker parser), the pure auto-continue decision, and the Jev decision judge over OpenRouter's Decisions API |
 
 ### Native Cline boundary (`src/cline-sdk/`)
 
@@ -200,6 +201,68 @@ Key invariants:
 - Injection reads the **main repo root**, not the task worktree, so worktrees always see current memory.
 - `.kanban/config.json` holds per-project overrides; `~/.cline/kanban/memory-defaults.json` holds global defaults.
 - The consolidation scheduler is unref'd and best-effort; it never blocks task startup.
+
+### Task status protocol & auto-continue
+
+A finished agent turn and an out-of-turn agent look identical from the outside: the session just
+stops producing output. So every task agent is asked to close each turn with a `KANBAN_STATUS:`
+line, and Kanban decides from that marker whether another nudge is worth it.
+
+```text
+runtime-api.startTaskSession
+   -> resolveTaskSessionPrompt        task sessions get the closer, home sidebar sessions do not
+   -> agent prompt: <task prompt> + "# Task status protocol"
+
+any agent message
+   -> parseTaskStatusMarker           complete | partial | blocked | null
+
+decideAutoContinue(input)   (pure; not yet called at turn end)
+   enabled -> cancelled -> provenance -> plan mode -> session state
+   marker complete | blocked | missing      -> stop
+   partial -> checkpoint made progress? -> nudge budget? -> continue
+                                   |
+                                   v  (tier 1, only on survivors)
+                       jev-auto-continue-judge
+                          one `noul`: "is the task finished?"
+                          POST /api/alpha/decisions  (~typesafe/jev-latest)
+                          P(finished) >= 0.7 -> stop; else continue
+                          refusal / no answer / error -> stop
+                          usage.cost -> AutoContinueJudgement.costUsd
+```
+
+Key invariants:
+
+- `decide-auto-continue.ts` is **pure**: no session access, no LLM, no Kanban state, so the whole
+  decision table is unit-tested. LLM opinion belongs behind `AutoContinueJudge`
+  (`auto-continue-judge.ts`) and may only ever narrow a `continue` into a `stop`.
+- Missing marker **fails closed**. An agent that ignores the protocol is never nudged, which is
+  what stops a chatty agent from looping forever.
+- The closer is added at the session start boundary, so the Cline SDK and PTY paths share it.
+  Home sidebar sessions reuse that handler and are deliberately excluded, and the card's own
+  `prompt`/derived title are left untouched.
+- `appendTaskStatusCloser` is idempotent; re-sends and trash restores never stack duplicate
+  closers.
+- A turn that produced no new checkpoint (same commit as the previous turn) counts as stalled and
+  stops the loop even when the agent claims `partial`.
+- Tier 1 is a **probability decision**, not a chat completion: `openrouter-decisions.ts` posts to
+  `https://openrouter.ai/api/alpha/decisions` and `jev-auto-continue-judge.ts` thresholds
+  `P(finished)` from one `noul` question. A `refusal` answer, a missing answer or an unrecognised
+  response shape all resolve to "do not nudge"; the client never guesses at an alpha shape.
+- The judge's `usage.cost` rides back on `AutoContinueJudgement.costUsd`, so judge spend is
+  reportable alongside the session cost readout without a pricing table.
+- Settings live in `~/.cline/kanban/auto-continue.json` (`auto-continue-settings.ts`), not in
+  `runtime-config.ts`, and ship disabled. `KANBAN_AUTO_CONTINUE_SETTINGS_PATH` overrides the path
+  and `OPENROUTER_API_KEY` is the key fallback when the file has none.
+- Decisions are evaluated **runtime-side** (`evaluateAutoContinue`, which reads the session summary
+  itself), so the OpenRouter key never reaches the browser: the settings response reports
+  `openRouterApiKeyConfigured`, and the evaluate response hands back the nudge `prompt` for the
+  caller to send.
+- Web wiring: `useAutoContinue` (mounted in `use-board-interactions`) watches session summaries for
+  a finished turn on an `in_progress` card, asks the runtime for a decision, and on `continue`
+  writes the prompt back with `origin: "auto_continue"` — which the Cline service records as a
+  `"system"` note, so a nudge never appears as a user message. Settings live in
+  Settings → Auto-continue (`components/shared/auto-continue-section.tsx`); the API key is
+  write-only.
 
 ## Web UI (`web-ui/src/`)
 

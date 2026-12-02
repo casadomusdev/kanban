@@ -1068,6 +1068,28 @@ describe("InMemoryClineTaskSessionService", () => {
 		expect(service.listMessages("task-1").map((message) => message.content)).toEqual(["Initial prompt", "Continue"]);
 	});
 
+	it("records an auto-continue nudge as a system note instead of a user message", async () => {
+		const { service } = createTrackedService();
+		await service.startTaskSession({
+			taskId: "task-1",
+			cwd: "/tmp/worktree",
+			prompt: "Initial prompt",
+		});
+
+		await service.sendTaskSessionInput(
+			"task-1",
+			"Kanban auto-continue 1/3: your last message reported partial",
+			undefined,
+			undefined,
+			"auto_continue",
+		);
+
+		const messages = service.listMessages("task-1");
+		expect(messages.map((message) => message.role)).toEqual(["user", "system"]);
+		expect(messages.at(-1)?.content).toContain("Auto-continue");
+		expect(messages.some((message) => message.content.includes("auto-continue 1/3"))).toBe(false);
+	});
+
 	it("rebinds a persisted session after restart and resumes chat on the next message", async () => {
 		const { service, runtime } = createTrackedService();
 		runtime.readPersistedTaskSessionMock.mockResolvedValue({

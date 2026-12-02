@@ -5,6 +5,7 @@
 import type {
 	RuntimeClineReasoningEffort,
 	RuntimeTaskImage,
+	RuntimeTaskSessionInputOrigin,
 	RuntimeTaskSessionMode,
 	RuntimeTaskSessionSummary,
 	RuntimeTaskTurnCheckpoint,
@@ -65,6 +66,10 @@ import {
 
 export type { ClineTaskMessage } from "./cline-session-state";
 
+/** Transcript line for a Kanban-issued nudge, so it never reads as a user message. */
+const AUTO_CONTINUE_NOTE =
+	"Auto-continue: the agent stopped mid-task, so Kanban nudged it to keep going. Reply to take back control.";
+
 export interface StartClineTaskSessionRequest {
 	taskId: string;
 	cwd: string;
@@ -101,6 +106,7 @@ export interface ClineTaskSessionService {
 		text: string,
 		mode?: RuntimeTaskSessionMode,
 		images?: RuntimeTaskImage[],
+		origin?: RuntimeTaskSessionInputOrigin,
 	): Promise<RuntimeTaskSessionSummary | null>;
 	reloadTaskSession(taskId: string): Promise<RuntimeTaskSessionSummary | null>;
 	clearTaskSession(taskId: string): Promise<RuntimeTaskSessionSummary | null>;
@@ -587,6 +593,7 @@ export class InMemoryClineTaskSessionService implements ClineTaskSessionService 
 		text: string,
 		mode?: RuntimeTaskSessionMode,
 		images?: RuntimeTaskImage[],
+		origin?: RuntimeTaskSessionInputOrigin,
 	): Promise<RuntimeTaskSessionSummary | null> {
 		const entry = this.messageRepository.getTaskEntry(taskId);
 		if (!entry) {
@@ -617,9 +624,18 @@ export class InMemoryClineTaskSessionService implements ClineTaskSessionService 
 		// has reported back (see interruptInFlightTurn).
 		await this.interruptInFlightTurn(taskId, entry);
 		{
-			const message = createMessage(taskId, "user", normalized, images);
-			entry.messages.push(message);
-			this.emitMessage(taskId, message);
+			// An auto-continue nudge is Kanban talking, not the user. Record it as a system note so
+			// the transcript reads as an event ("the agent stalled, so we nudged it") instead of
+			// showing text the user never typed. The prompt still goes to the model below.
+			if (origin === "auto_continue") {
+				const note = createMessage(taskId, "system", AUTO_CONTINUE_NOTE);
+				entry.messages.push(note);
+				this.emitMessage(taskId, note);
+			} else {
+				const message = createMessage(taskId, "user", normalized, images);
+				entry.messages.push(message);
+				this.emitMessage(taskId, message);
+			}
 			clearActiveTurnState(entry);
 			const waitingSummary = updateSummary(entry, {
 				state: "running",

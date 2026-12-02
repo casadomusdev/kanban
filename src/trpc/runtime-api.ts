@@ -7,6 +7,16 @@ import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { TRPCError } from "@trpc/server";
+import { evaluateAutoContinue } from "../auto-continue/auto-continue-service";
+import {
+	type AutoContinueSettings,
+	loadAutoContinueSettings,
+	resolveAutoContinueApiKey,
+	saveAutoContinueSettings,
+} from "../auto-continue/auto-continue-settings";
+import { createJevAutoContinueJudge } from "../auto-continue/jev-auto-continue-judge";
+import { createOpenRouterDecisionsClient } from "../auto-continue/openrouter-decisions";
+import { resolveTaskSessionPrompt } from "../auto-continue/task-status-marker";
 import { resolveKanbanCompactionConfig } from "../cline-sdk/cline-compaction-resolver";
 import { createClineMcpRuntimeService } from "../cline-sdk/cline-mcp-runtime-service";
 import { createClineMcpSettingsService } from "../cline-sdk/cline-mcp-settings-service";
@@ -16,6 +26,7 @@ import type { ClineTaskSessionService } from "../cline-sdk/cline-task-session-se
 import type { RuntimeConfigState } from "../config/runtime-config";
 import { updateGlobalRuntimeConfig, updateRuntimeConfig } from "../config/runtime-config";
 import type {
+	RuntimeAutoContinueSettings,
 	RuntimeCommandRunResponse,
 	RuntimeRunUpdateResponse,
 	RuntimeUpdateStatusResponse,
@@ -68,6 +79,16 @@ export interface CreateRuntimeApiDependencies {
 	prepareForStateReset?: () => Promise<void>;
 	getUpdateStatus: () => RuntimeUpdateStatusResponse;
 	runUpdateNow: () => Promise<RuntimeRunUpdateResponse>;
+}
+
+function toAutoContinueSettingsResponse(settings: AutoContinueSettings): RuntimeAutoContinueSettings {
+	return {
+		enabled: settings.enabled,
+		openRouterApiKeyConfigured: resolveAutoContinueApiKey(settings) !== null,
+		model: settings.model,
+		finishedThreshold: settings.finishedThreshold,
+		nudgeBudget: settings.nudgeBudget,
+	};
 }
 
 async function resolveExistingTaskCwdOrEnsure(options: {
@@ -148,6 +169,74 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 			}
 			return buildConfigResponse(nextRuntimeConfig);
 		},
+		getAutoContinueSettings: async () => {
+			return toAutoContinueSettingsResponse(loadAutoContinueSettings());
+		},
+		saveAutoContinueSettings: async (_workspaceScope, input) => {
+			const saved = await saveAutoContinueSettings(input);
+			return toAutoContinueSettingsResponse(saved);
+		},
+		evaluateAutoContinue: async (workspaceScope, input) => {
+			if (!workspaceScope) {
+				return {
+					ok: false,
+					action: null,
+					reason: null,
+					source: null,
+					prompt: null,
+					attempt: null,
+					costUsd: null,
+					error: "Auto-continue evaluation requires a workspace scope.",
+				};
+			}
+			try {
+				const settings = loadAutoContinueSettings();
+				const terminalManager = await deps.getScopedTerminalManager(workspaceScope);
+				const clineTaskSessionService = await deps.getScopedClineTaskSessionService(workspaceScope);
+				const summary =
+					terminalManager.getSummary(input.taskId) ?? clineTaskSessionService.getSummary(input.taskId) ?? null;
+
+				const apiKey = resolveAutoContinueApiKey(settings);
+				const judge = apiKey
+					? createJevAutoContinueJudge({
+							client: createOpenRouterDecisionsClient({ apiKey, appTitle: "Kanban" }),
+							model: settings.model,
+							finishedThreshold: settings.finishedThreshold,
+						})
+					: null;
+
+				const decision = await evaluateAutoContinue({
+					request: input,
+					summary,
+					enabled: settings.enabled,
+					nudgeBudget: settings.nudgeBudget,
+					judge,
+				});
+
+				return {
+					ok: true,
+					action: decision.action,
+					reason: decision.reason,
+					source: decision.source,
+					prompt: decision.prompt ?? null,
+					attempt: decision.attempt ?? null,
+					costUsd: decision.costUsd ?? null,
+					error: null,
+				};
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				return {
+					ok: false,
+					action: null,
+					reason: null,
+					source: null,
+					prompt: null,
+					attempt: null,
+					costUsd: null,
+					error: message,
+				};
+			}
+		},
 		saveClineProviderSettings: async (_workspaceScope, input) => {
 			const body = parseClineProviderSettingsSaveRequest(input);
 			const response = clineProviderService.saveProviderSettings(body);
@@ -172,6 +261,9 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 				if (body.resumeFromTrash) {
 					deps.broadcastTaskChatCleared?.(workspaceScope.workspaceId, body.taskId);
 				}
+				// Every task turn closes with a KANBAN_STATUS line so auto-continue can tell
+				// "finished" apart from "out of turn".
+				const taskPrompt = resolveTaskSessionPrompt({ taskId: body.taskId, prompt: body.prompt });
 				const requestedClineTaskMode = body.mode ?? "act";
 				const scopedRuntimeConfig = await deps.loadScopedRuntimeConfig(workspaceScope);
 				const taskCwd = isHomeAgentSessionId(body.taskId)
@@ -239,7 +331,7 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 						taskId: body.taskId,
 						cwd: taskCwd,
 						workspacePath: workspaceScope.workspacePath,
-						prompt: body.prompt,
+						prompt: taskPrompt,
 						taskTitle: resolvedClineTitle.length > 0 ? resolvedClineTitle : undefined,
 						images: body.images,
 						resumeFromTrash: body.resumeFromTrash,
@@ -293,7 +385,7 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 					args: resolved.args,
 					autonomousModeEnabled: scopedRuntimeConfig.agentAutonomousModeEnabled,
 					cwd: taskCwd,
-					prompt: body.prompt,
+					prompt: taskPrompt,
 					images: body.images,
 					startInPlanMode: body.startInPlanMode,
 					resumeFromTrash: body.resumeFromTrash,
@@ -361,7 +453,15 @@ export function createRuntimeApi(deps: CreateRuntimeApiDependencies): RuntimeTrp
 				const body = parseTaskSessionInputRequest(input);
 				const payloadText = body.appendNewline ? `${body.text}\n` : body.text;
 				const clineTaskSessionService = await deps.getScopedClineTaskSessionService(workspaceScope);
-				const clineSummary = await clineTaskSessionService.sendTaskSessionInput(body.taskId, payloadText);
+				const clineSummary = body.origin
+					? await clineTaskSessionService.sendTaskSessionInput(
+							body.taskId,
+							payloadText,
+							undefined,
+							undefined,
+							body.origin,
+						)
+					: await clineTaskSessionService.sendTaskSessionInput(body.taskId, payloadText);
 				if (clineSummary) {
 					return {
 						ok: true,

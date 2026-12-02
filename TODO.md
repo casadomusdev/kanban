@@ -1,29 +1,68 @@
-# TODO — Large-project performance (450+ Done tasks)
+# TODO
 
-## Phase 1 — Runtime: stop repeating full-board work
-- [x] `src/state/workspace-state.ts`: file-identity cache for board/sessions/meta reads
-- [x] `src/state/workspace-state.ts`: cached `detectGitRepositoryInfo` + repo path + invalidation
-- [x] `src/server/workspace-registry.ts`: TTL cache for the `hasGitRepository` probe
-- [x] `src/server/runtime-state-hub.ts`: skip unchanged `projects_updated` broadcasts
-- [x] `src/server/runtime-state-hub.ts`: skip unchanged `workspace_state_updated` broadcasts
+Current track: none — auto-continue is complete end to end (design and phase history in
+`.plan/docs/auto-continue-plan.md`). Completed tracks are kept below as a record.
 
-## Phase 2 — Browser: stop the render storm
-- [x] `task-prompt.ts`: bound the measurement window in `clampTextWithInlineSuffix`
-- [x] `board-card.tsx`: memoize + stable `onCardSelect` / `onEditTask` props
-- [x] `board-column.tsx` / `column-context-panel.tsx`: stable handlers, collapsed = unmounted
-- [x] `use-incremental-card-list.ts` + "Show N more" for very large columns
-- [x] `kanban-board.tsx`: memoized `canLinkTasks` so dependency props stay stable
+## Shipped — auto-continue (nudge agents that stop mid-task)
+- [x] Phase A: task-prompt closer (`KANBAN_STATUS: complete|partial|blocked`) — free, fixes the cause
+- [x] Phase B: `decideAutoContinue` pure module + tier-0 heuristics + `AutoContinueJudge` interface
+      (provenance gate, plan-mode exclusion, abort/epoch cancel, checkpoint-stall detection,
+      persistent nudge budget)
+- [x] Phase D: OpenRouter decisions client (`POST /api/alpha/decisions`, `~typesafe/jev-latest`,
+      `noul` questions, fail closed on `refusal`, `usage.cost` telemetry) + Jev judge
+- [~] Phase C: `SdkOneShotJudge` dropped — prose completions are the wrong primitive for a
+      probability decision; Jev answers with a thresholdable number and its own cost
+- [x] Phase E1 (runtime): settings file (`~/.cline/kanban/auto-continue.json`, default off) +
+      `getAutoContinueSettings` / `saveAutoContinueSettings` / `evaluateAutoContinue` tRPC +
+      `auto-continue-service` joining tier 0 and tier 1 (key never leaves the runtime)
+- [x] Phase E2 (web UI wiring): `use-auto-continue-settings.ts` query hook, `useAutoContinue` mounted
+      in `use-board-interactions.ts` (per-agent transport + `autoContinueCount` bump), App wiring —
+      the loop is live end to end
+- [x] Phase E2c: transcript marker (`origin: "auto_continue"` → cline `"system"` note so a nudge
+      never reads as the user typing) and the card `Auto-continue ×N` badge
+- [x] Phase E2d: Settings → Auto-continue panel (`components/shared/auto-continue-section.tsx`:
+      toggle, write-only key, model, threshold, budget)
+- [x] Phase E2e: per-task cost tally (`utils/task-cost.ts` sums agent `usage.totalCostUsd` + the
+      card's accumulated `autoContinueCostUsd`; card renders the total with a breakdown tooltip)
+- [ ] Follow-up: move auto-continue count/spend onto `RuntimeTaskSessionSummary` so every surface
+      (composer, detail view, card) reads one field instead of threading card props
 
-## Phase 3 — Responsiveness & lazy refresh
-- [x] `use-workspace-sync.ts`: hydrate under `startTransition`
-- [x] `use-project-navigation.ts`: `handleCancelProjectSwitch`
-- [x] `project-switching-overlay.tsx`: spinner + project name + Cancel
-
-## Phase 4 — Docs + validation
-- [x] Update `STRUCTURE.md` (new files) and `AGENTS.md` (perf invariants)
-- [x] `npm run typecheck`, `npm run web:typecheck`, biome on changed files
-- [ ] Run `npm run test:fast` + `npm run web:test` (needs user go-ahead)
+## Shipped — Large-project performance (450+ Done tasks)
+- [x] Phase 1 — Runtime: stop repeating full-board work
+  - `src/state/workspace-state.ts`: file-identity cache for board/sessions/meta reads
+  - `src/state/workspace-state.ts`: cached `detectGitRepositoryInfo` + repo path + invalidation
+  - `src/server/workspace-registry.ts`: TTL cache for the `hasGitRepository` probe
+  - `src/server/runtime-state-hub.ts`: skip unchanged `projects_updated` broadcasts
+  - `src/server/runtime-state-hub.ts`: skip unchanged `workspace_state_updated` broadcasts
+- [x] Phase 2 — Browser: stop the render storm
+  - `task-prompt.ts`: bound the measurement window in `clampTextWithInlineSuffix`
+  - `board-card.tsx`: memoize + stable `onCardSelect` / `onEditTask` props
+  - `board-column.tsx` / `column-context-panel.tsx`: stable handlers, collapsed = unmounted
+  - `use-incremental-card-list.ts` + "Show N more" for very large columns
+  - `kanban-board.tsx`: memoized `canLinkTasks` so dependency props stay stable
+- [x] Phase 3 — Responsiveness & lazy refresh
+  - `use-workspace-sync.ts`: hydrate under `startTransition`
+  - `use-project-navigation.ts`: `handleCancelProjectSwitch`
+  - `project-switching-overlay.tsx`: spinner + project name + Cancel
+- [x] Phase 4 — Docs + validation
+  - Update `STRUCTURE.md` (new files) and `AGENTS.md` (perf invariants)
+  - `npm run typecheck`, `npm run web:typecheck`, biome on changed files
 - [ ] Measure the reported projects again (done-count, switch time, click time)
+
+## Shipped — Action row fill + editable action prompts
+- [x] Phase 1 — Runtime config + contract: `projectMemoryPromptTemplate` /
+      `clineRulesPromptTemplate` (+ defaults) in `runtime-config.ts`; api-contract response/save
+      schemas + `agent-registry.ts` response; `runtime-config.test.ts` save() call sites +
+      persistence test
+- [x] Phase 2 — Web UI prompt plumbing: shared `prompts/prompt-template.ts` helpers + git builder
+      refactor; knowledge prompt builder takes `{{repo_path}}` / `{{memory_path}}`; templates
+      threaded card-detail-view → panels → action row
+- [x] Phase 3 — Settings UI: "Git Prompts" → "Action Prompts" (nav id, label, icon, copy); 4
+      variants with per-variant placeholder + variables; draft state, reset-to-default, unsaved
+      detection, save payload; `use-runtime-config.ts` / `runtime-config-query.ts` save types
+- [x] Phase 4 — Flex row: buttons grow to fill the row with equal leftover space
+- [x] Phase 5 — Validation + docs: config fixtures in web/runtime tests; `npm run typecheck`,
+      `npm run web:typecheck`, biome; STRUCTURE.md / AGENTS.md / README notes
 
 ## Future improvements
 - [ ] Resolve task base refs against `origin/<baseRef>` (or warn) when the local branch is behind
@@ -53,12 +92,3 @@
       lifecycle modules
 - [ ] Cover the interrupt-then-send path in the web-ui chat panel tests
 
-## Next task — auto-continue (agreed design, not started)
-- [ ] Phase A: task-prompt closer (`KANBAN_STATUS: complete|partial|blocked`) — free, fixes the cause
-- [ ] Phase B: `decideAutoContinue` pure module + tier-0 heuristics + `AutoContinueJudge` interface
-      (provenance gate, plan-mode exclusion, abort/epoch cancel, checkpoint-stall detection,
-      persistent nudge budget)
-- [ ] Phase C: `SdkOneShotJudge` (default, uses the existing provider config)
-- [ ] Phase D: OpenRouter decisions client (`POST /api/alpha/decisions`, `~typesafe/jev-latest`,
-      `noul` questions, fail closed on `refusal`, `usage.cost` telemetry)
-- [ ] Phase E: settings (default off) + card-visible auto-continue counter
