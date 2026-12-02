@@ -12,6 +12,7 @@ import {
 	resolveClineModelDisplayName,
 } from "@/components/detail-panels/cline-model-picker-options";
 import { CostPill } from "@/components/shared/cost-pill";
+import { GitStatusPill } from "@/components/shared/git-status-pill";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Spinner } from "@/components/ui/spinner";
@@ -459,6 +460,8 @@ export const BoardCard = memo(function BoardCard({
 	// spend (auto-continue judgements), tallied the way Cline reports a task. `null` when nothing
 	// is priced, so an unpriced task never renders a confident `$0.00`.
 	const autoContinueCount = sessionSummary?.autoContinueCount ?? 0;
+	// What the agent last said about publishing this task's work; `null` when it never reported.
+	const reportedGitStatus = sessionSummary?.reportedGitStatus ?? null;
 	const taskCost = resolveTaskCost({
 		// Spend from runs before the session was replaced (restore from Done, runtime restart).
 		carriedCostUsd: sessionSummary?.carriedCostUsd ?? null,
@@ -773,15 +776,18 @@ export const BoardCard = memo(function BoardCard({
 									</span>
 								</div>
 							) : null}
-							{autoContinueCount ? (
+							{autoContinueCount || reportedGitStatus ? (
 								<div className="mt-1 flex flex-wrap items-center gap-1">
-									<span
-										title="Kanban nudged this task automatically after the agent stopped mid-task."
-										className="inline-flex items-center gap-1 rounded-md border border-status-orange/30 bg-status-orange/10 px-1.5 py-0.5 text-xs text-status-orange"
-									>
-										<RotateCcw size={12} className="shrink-0" />
-										<span>Auto-continue ×{autoContinueCount}</span>
-									</span>
+									{autoContinueCount ? (
+										<span
+											title="Kanban nudged this task automatically after the agent stopped mid-task."
+											className="inline-flex items-center gap-1 rounded-md border border-status-orange/30 bg-status-orange/10 px-1.5 py-0.5 text-xs text-status-orange"
+										>
+											<RotateCcw size={12} className="shrink-0" />
+											<span>Auto-continue ×{autoContinueCount}</span>
+										</span>
+									) : null}
+									<GitStatusPill status={reportedGitStatus} />
 								</div>
 							) : null}
 							{sessionActivity ? (

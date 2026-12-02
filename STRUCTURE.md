@@ -231,8 +231,10 @@ Key invariants:
 ### Task status protocol & auto-continue
 
 A finished agent turn and an out-of-turn agent look identical from the outside: the session just
-stops producing output. So every task agent is asked to close each turn with a `KANBAN_STATUS:`
-line, and Kanban decides from that marker whether another nudge is worth it.
+stops producing output. So every task agent is asked to close each turn with a `GIT_STATUS:` line
+(is the work committed / pushed?) and a `KANBAN_STATUS:` line (is anything left to do?). Kanban
+decides from the second marker whether another nudge is worth it and renders the first as a card
+badge.
 
 ```text
 runtime-api.startTaskSession
@@ -241,8 +243,10 @@ runtime-api.startTaskSession
 
 any agent message
    -> parseTaskStatusMarker           complete | partial | blocked | null
+   -> parseGitStatusMarker            uncommitted | committed | pushed | null
+                                      (turn end) -> summary.reportedGitStatus -> card badge
 
-decideAutoContinue(input)   (pure; not yet called at turn end)
+decideAutoContinue(input)   (pure; the runtime reaches it through evaluateAutoContinue)
    enabled -> cancelled -> provenance -> plan mode -> session state
    marker complete | blocked | missing      -> stop
    partial -> checkpoint made progress? -> nudge budget? -> continue
@@ -264,6 +268,13 @@ Key invariants:
   (`auto-continue-judge.ts`) and may only ever narrow a `continue` into a `stop`.
 - Missing marker **fails closed**. An agent that ignores the protocol is never nudged, which is
   what stops a chatty agent from looping forever.
+- `GIT_STATUS` is the publication half of the protocol and is **advisory only**: it never feeds a
+  decision. `cline-event-adapter` parses it once when a turn ends and stores it on
+  `RuntimeTaskSessionSummary.reportedGitStatus`, so the card reads one field instead of re-parsing
+  every transcript on render; the last turn's report replaces the previous one, and a turn that
+  reports nothing clears it. It is the agent's claim, not a git probe — the badge
+  (`components/shared/git-status-pill.tsx`, "Uncommitted" / "Committed" / "Pushed") says so in its
+  tooltip, and PTY agents never produce one because they have no final message to parse.
 - The closer is added at the session start boundary, so the Cline SDK and PTY paths share it.
   Home sidebar sessions reuse that handler and are deliberately excluded, and the card's own
   `prompt`/derived title are left untouched.

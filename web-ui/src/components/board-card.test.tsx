@@ -774,6 +774,36 @@ describe("BoardCard", () => {
 		expect(autoContinueBadge?.className).not.toContain("absolute");
 	});
 
+	it("renders the git status the agent reported, and nothing when it reported none", async () => {
+		const renderCard = async (reportedGitStatus: RuntimeTaskSessionSummary["reportedGitStatus"]) => {
+			await act(async () => {
+				root.render(
+					<BoardCard
+						card={createCard()}
+						index={0}
+						columnId="review"
+						sessionSummary={createSummary("awaiting_review", { reportedGitStatus })}
+					/>,
+				);
+			});
+		};
+
+		await renderCard("uncommitted");
+		expect(container.querySelector<HTMLElement>('[title^="The agent reports changes"]')?.textContent).toContain(
+			"Uncommitted",
+		);
+
+		await renderCard("pushed");
+		expect(
+			container.querySelector<HTMLElement>('[title^="The agent reports the work is committed and pushed"]')
+				?.textContent,
+		).toContain("Pushed");
+
+		await renderCard(null);
+		expect(container.textContent).not.toContain("Uncommitted");
+		expect(container.textContent).not.toContain("Pushed");
+	});
+
 	it("renders no cost pill when the provider reports no cost", async () => {
 		await act(async () => {
 			root.render(

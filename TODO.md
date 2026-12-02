@@ -54,6 +54,30 @@ Future improvements:
 - Offer a "jump to latest" pill while the user is scrolled up, instead of only re-pinning when
   they scroll back to the bottom themselves.
 
+## Shipped — `GIT_STATUS` marker + card badge (is the work committed / pushed?)
+
+- [x] `src/auto-continue/task-status-marker.ts`: `GIT_STATUS_MARKER`, `parseGitStatusMarker`
+      (protocol words plus the loose phrasings — "not yet committed", "committed + pushed"),
+      closer documents both markers; the auto-continue nudge prompt restates both
+- [x] `src/core/api-contract.ts`: `runtimeTaskGitStatusSchema` + optional, nullable
+      `reportedGitStatus` on `RuntimeTaskSessionSummary`
+- [x] `src/cline-sdk/cline-event-adapter.ts`: one `buildTurnFinishedSummaryPatch` for both turn-end
+      events records the marker; a turn without a marker clears the previous claim. Summary
+      defaults in `cline-session-state.ts` / `terminal/session-manager.ts`
+- [x] `web-ui/src/components/shared/git-status-pill.tsx` — Uncommitted / Committed / Pushed with a
+      tooltip that says it is the agent's report; rendered in the card badge row next to
+      `Auto-continue ×N`
+- [x] Tests: marker parser (23), adapter summary recording, `board-card` badge cases;
+      `npm run test:fast` (732) + `web:test` (589) + both typechecks + biome clean
+- [x] Docs: `STRUCTURE.md` (protocol diagram + invariants), `AGENTS.md`
+
+Future improvements:
+- Cross-check the reported status against the worktree's real `changedFiles` / ahead count and
+  downgrade a "pushed" claim that git contradicts.
+- Ask the commit / open-PR action prompts to close with `GIT_STATUS:` so a manual commit flips the
+  badge without waiting for the next agent turn.
+- Show the same pill in the task detail header instead of only on the card.
+
 ## Shipped — auto-generated memories are committed automatically
 
 - [x] `src/memory/project-memory-commit.ts` — `commitProjectMemory(repoRoot)` commits only
