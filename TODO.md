@@ -65,6 +65,22 @@ Current track: none — auto-continue is complete end to end (design and phase h
 - [x] Phase 5 — Validation + docs: config fixtures in web/runtime tests; `npm run typecheck`,
       `npm run web:typecheck`, biome; STRUCTURE.md / AGENTS.md / README notes
 
+## Shipped — Task worktree commit/push flow
+- [x] Commit/PR prompts publish by pushing the task commit instead of cherry-picking into the
+      user's checkout; configs still holding the old text migrate to the current defaults on load
+      (`src/config/legacy-default-prompt-templates.ts`)
+- [x] `src/prompts/task-worktree-contract.ts`: system-prompt contract at session start — detached
+      HEAD, `git checkout <base ref>` fails here by design, sibling worktrees belong to other
+      tasks, and how to publish
+- [x] `baseRef` threaded through `StartClineTaskSessionRequest` → `runtime-api` so the contract
+      can name the branch
+- [x] `src/workspace/base-branch-sync.ts` (+ `-git` / `-stash`): fast-forward the user's
+      base-branch checkout after a push — local commits report `diverged` and stop, uncommitted
+      edits survive either a plain fast-forward or a stash re-applied by commit SHA, and a
+      conflicting re-apply keeps the stash and reports its ref
+- [x] `workspace.syncBaseBranch` + `use-base-branch-autosync.ts`: once per (project, branch,
+      behind count), including on project load where the runtime resolves the branch itself
+
 ## Future improvements
 - [ ] Resolve task base refs against `origin/<baseRef>` (or warn) when the local branch is behind
       the remote: a stale local branch silently creates task worktrees on old commits
@@ -92,4 +108,10 @@ Current track: none — auto-continue is complete end to end (design and phase h
 - [ ] Split `src/cline-sdk/cline-task-session-service.ts` (~950 lines) into turn and
       lifecycle modules
 - [ ] Cover the interrupt-then-send path in the web-ui chat panel tests
+- [ ] Path fencing in `requestToolApproval` so a task cannot write outside its own worktree
+      (enforcement; the prompts and the contract are persuasion only)
+- [ ] Give CLI agents the task-worktree contract too, as a prompt prefix — only the native
+      Cline session gets a system prompt today
+- [ ] Rebuild `lastStartRequestByTaskId` from the persisted session record so a restarted
+      runtime can continue a rebound session instead of erroring
 

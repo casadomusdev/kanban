@@ -415,6 +415,22 @@ Key invariants:
   `{{token}}` variables are declared next to each builder.
 - `web-ui/src/prompts/action-prompt-template.ts` owns the shared resolve/interpolate
   helpers so Git and knowledge prompts cannot drift apart.
+- The commit prompt is a **push** procedure: commit in the task worktree, then push that
+  commit to `refs/heads/<base ref>`. A rejected push is landed from a temporary scratch
+  checkout, never by re-pointing the live worktree. It must never send the agent into the
+  user's main checkout, and it never mentions cherry-picking or stashing. `legacy-default-
+  prompt-templates.ts` lists the retired defaults so configs holding them migrate on load.
+- `src/prompts/task-worktree-contract.ts` is appended to the Cline system prompt at
+  session start. It states that the worktree is a detached HEAD, that checking out the
+  base ref fails by design, and that sibling `~/.cline/worktrees/<id>/` directories
+  belong to other tasks.
+- `src/workspace/base-branch-sync.ts` fast-forwards the user's checkout of a base
+  branch after a task pushes to origin. Local commits make it report `diverged` and
+  stop; uncommitted edits are preserved through a plain fast-forward when git allows
+  it, and through a stash that is re-applied by SHA otherwise. A conflicting re-apply
+  keeps the stash and reports its ref instead of losing user work. Its git plumbing and
+  response shaping live in `base-branch-sync-git.ts`, and the stash ladder lives in
+  `base-branch-sync-stash.ts` (apply-by-SHA, never `pop`).
 - The project-memory prompt needs the **main repo root** (`projectRepoPath`), because
   `<repo>/.kanban/memory.md` is not inside the task worktree; the `.clinerules` prompt
   targets the task worktree instead so the learning can be committed with the task.
