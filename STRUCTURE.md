@@ -283,7 +283,7 @@ Key invariants:
 | --- | --- |
 | `App.tsx` | composition root (hooks → surfaces) |
 | `hooks/` | domain logic (navigation, sessions, chat, git actions, terminals) |
-| `components/` | rendering; `ui/` holds Button/Dialog/Tooltip/etc primitives |
+| `components/` | rendering; `ui/` holds Button/Dialog/Tooltip/etc primitives, `shared/` holds cross-surface pieces |
 | `runtime/` | tRPC client, state-stream hook + reducer, workspace/config queries |
 | `stores/` | module-level external stores consumed with `useSyncExternalStore` |
 | `terminal/`, `resize/`, `telemetry/`, `utils/` | cross-cutting helpers |
@@ -296,19 +296,25 @@ SDK usage agent event (per-call deltas + cumulative totals)
                               usage           <- totalInputTokens / totalOutputTokens /
                                                  totalCacheReadTokens / totalCacheWriteTokens /
                                                  totalCost
-   -> task session summary    (RuntimeTaskSessionUsage)
+   -> task session summary    (RuntimeTaskSessionUsage + autoContinueCostUsd / autoContinueCount)
    -> ClineChatComposer       ClineContextUsageMeter  (context window bar)
                               ClineChatCostIndicator  (running $ cost, left of Send)
+   -> BoardCard               task cost pill          (agent + auto-continue, bottom-right corner)
 ```
 
 Key invariants:
 
 - Kanban never computes cost. `totalCost` is whatever the provider reported; it stays `null` when
-  a provider does not report one, and the indicator then renders nothing rather than `$0.00`.
+  a provider does not report one, and the readout then renders nothing rather than `$0.00`.
 - `contextTokens` is the **per-call** prompt size (which is the context size); `usage.*` are
   **session running totals**. Do not mix them up when touching `buildUsageSummaryPatch`.
 - Shared display formatting lives in `web-ui/src/utils/format-usage.ts`
   (`formatTokenCount`, `formatCostUsd`, `formatCostUsdDetailed`).
+- Both cost readouts are the same outlined pill (`components/shared/cost-pill.tsx`), so a spend
+  figure looks identical in the composer and on the card. On a card the pill is absolutely
+  positioned in the bottom-right corner of the card body, deliberately hovering over whatever
+  text ends there; rows that would otherwise sit under it (Commit / Open PR, the automatic-action
+  cancel) reserve `pr-16` so the pill never covers a button.
 
 ### Chat streaming (performance-sensitive)
 

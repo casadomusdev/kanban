@@ -2,6 +2,20 @@
 
 Current track: none. Completed tracks are kept below as a record.
 
+## Shipped — cost pill in the card corner, pill outline in the composer
+
+- [x] `components/shared/cost-pill.tsx` — one outlined cost readout (`border-border`,
+      `bg-surface-1`, `tabular-nums`) shared by the board card and the chat composer
+- [x] Card: task total moved out of the metadata row and pinned `absolute right-1.5 bottom-1.5`
+      in the card body, hovering over whatever text ends there
+- [x] Card: Commit / Open PR and the automatic-action cancel reserve `pr-16` so the pill never
+      covers a button
+- [x] Composer: `ClineChatCostIndicator` renders the same pill instead of bare 11px text
+- [x] `npx vitest run` on the touched component suites + `npm run web:typecheck` + biome clean
+
+Future improvements:
+- Extract the card's cost/tooltip derivation into a hook if the card keeps growing.
+
 ## Shipped — settings scroll-spy section ordering
 - [x] Extracted `SettingsSectionHeader` (scroll anchor + sticky title band) so the repeated
       nine-copy header markup lives in one place in `runtime-settings-dialog.tsx`
